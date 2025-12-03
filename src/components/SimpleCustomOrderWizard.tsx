@@ -8,9 +8,12 @@ import {
   Alert,
   ScrollView,
   Dimensions,
-  TouchableHighlight
+  TouchableHighlight,
+  Animated,
+  KeyboardAvoidingView,
+  Platform
 } from 'react-native';
-import { orderApi } from '../services/apiTypes';
+import api from '../services/api';
 
 interface SimpleCustomOrderWizardProps {
   onBack: () => void;
@@ -25,6 +28,8 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
 }) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
+  const [fadeAnim] = useState(new Animated.Value(1));
+  const [focusedField, setFocusedField] = useState<string>('');
   
   const [orderData, setOrderData] = useState({
     productType: '',
@@ -83,8 +88,22 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
     return true;
   };
 
+  const animateStepTransition = () => {
+    Animated.sequence([
+      Animated.timing(fadeAnim, {
+        toValue: 0.3,
+        duration: 150,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
   const handleNext = (e?: any) => {
-    // Prevent event bubbling that might trigger parent navigation
     if (e && e.stopPropagation) {
       e.stopPropagation();
     }
@@ -97,6 +116,7 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
       console.log('Validation passed');
       if (currentStep < 4) {
         console.log('Moving to next step:', currentStep + 1);
+        animateStepTransition();
         setCurrentStep(currentStep + 1);
       } else {
         console.log('Submitting form');
@@ -109,6 +129,7 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
 
   const handlePrevious = () => {
     if (currentStep > 1) {
+      animateStepTransition();
       setCurrentStep(currentStep - 1);
     }
   };
@@ -133,7 +154,7 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
         estimated_price: 1000
       };
 
-      const response = await orderApi.createCustomOrder(customOrderData);
+      const response = await api.post('/custom-orders', customOrderData);
       
       if (response.data.success) {
         Alert.alert(
@@ -153,217 +174,279 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
     }
   };
 
+  const getProgressPercentage = () => {
+    return (currentStep / 4) * 100;
+  };
+
   const renderStepIndicator = () => (
-    <View style={styles.stepIndicator}>
-      {[1, 2, 3, 4].map((step) => (
-        <View
-          key={step}
-          style={[
-            styles.stepItem,
-            currentStep === step && styles.activeStep,
-            currentStep > step && styles.completedStep
-          ]}
-        >
-          <View style={[
-            styles.stepNumber,
-            currentStep === step && styles.activeStepNumber,
-            currentStep > step && styles.completedStepNumber
-          ]}>
-            <Text style={[
-              styles.stepNumberText,
-              currentStep === step && styles.activeStepNumberText,
-              currentStep > step && styles.completedStepNumberText
-            ]}>
-              {currentStep > step ? '✓' : step}
-            </Text>
-          </View>
-          <Text style={[
-            styles.stepTitle,
-            currentStep === step && styles.activeStepTitle,
-            currentStep > step && styles.completedStepTitle
-          ]}>
-            {step === 1 ? 'Product' : step === 2 ? 'Design' : step === 3 ? 'Specs' : 'Contact'}
-          </Text>
+    <View style={styles.stepIndicatorContainer}>
+      {/* Progress Bar */}
+      <View style={styles.progressBarContainer}>
+        <View style={styles.progressBarBackground}>
+          <View style={[styles.progressBarFill, { width: `${getProgressPercentage()}%` }]} />
         </View>
-      ))}
+        <Text style={styles.progressText}>Step {currentStep} of 4</Text>
+      </View>
+
+      {/* Step Circles */}
+      <View style={styles.stepIndicator}>
+        {[1, 2, 3, 4].map((step, index) => (
+          <React.Fragment key={step}>
+            <View style={styles.stepItemContainer}>
+              <View
+                style={[
+                  styles.stepCircle,
+                  currentStep === step && styles.activeStepCircle,
+                  currentStep > step && styles.completedStepCircle
+                ]}
+              >
+                <Text style={[
+                  styles.stepCircleText,
+                  currentStep === step && styles.activeStepCircleText,
+                  currentStep > step && styles.completedStepCircleText
+                ]}>
+                  {currentStep > step ? '✓' : step}
+                </Text>
+              </View>
+              <Text style={[
+                styles.stepLabel,
+                currentStep === step && styles.activeStepLabel,
+                currentStep > step && styles.completedStepLabel
+              ]}>
+                {step === 1 ? 'Product' : step === 2 ? 'Design' : step === 3 ? 'Specs' : 'Contact'}
+              </Text>
+            </View>
+            {index < 3 && (
+              <View style={[
+                styles.stepConnector,
+                currentStep > step && styles.completedStepConnector
+              ]} />
+            )}
+          </React.Fragment>
+        ))}
+      </View>
     </View>
   );
 
+  const renderInput = (
+    label: string,
+    field: string,
+    placeholder: string,
+    options: {
+      multiline?: boolean;
+      numberOfLines?: number;
+      keyboardType?: any;
+      required?: boolean;
+      maxLength?: number;
+      helperText?: string;
+    } = {}
+  ) => {
+    const isFocused = focusedField === field;
+    const hasValue = orderData[field as keyof typeof orderData].length > 0;
+    const showCharCount = options.multiline && options.maxLength;
+
+    return (
+      <View style={styles.formGroup}>
+        <View style={styles.labelContainer}>
+          <Text style={styles.label}>
+            {label}
+            {options.required && <Text style={styles.requiredStar}> *</Text>}
+          </Text>
+          {showCharCount && (
+            <Text style={styles.charCount}>
+              {orderData[field as keyof typeof orderData].length}/{options.maxLength}
+            </Text>
+          )}
+        </View>
+        {options.helperText && (
+          <Text style={styles.helperText}>{options.helperText}</Text>
+        )}
+        <TextInput
+          style={[
+            styles.input,
+            options.multiline && styles.textArea,
+            isFocused && styles.inputFocused,
+            hasValue && styles.inputFilled
+          ]}
+          value={orderData[field as keyof typeof orderData]}
+          onChangeText={(value) => updateOrderData(field, value)}
+          onFocus={() => setFocusedField(field)}
+          onBlur={() => setFocusedField('')}
+          placeholder={placeholder}
+          placeholderTextColor="#999"
+          multiline={options.multiline}
+          numberOfLines={options.numberOfLines}
+          keyboardType={options.keyboardType}
+          maxLength={options.maxLength}
+        />
+      </View>
+    );
+  };
+
   const renderStep1 = () => (
-    <ScrollView style={styles.stepContent}>
-      <Text style={styles.stepTitle}>Product Type</Text>
-      <Text style={styles.stepDescription}>Choose your product category and quantity</Text>
+    <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
+      <ScrollView 
+        style={styles.stepContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.stepHeader}>
+          <Text style={styles.stepTitle}>What would you like to order?</Text>
+          <Text style={styles.stepSubtitle}>Tell us about your custom product</Text>
+        </View>
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Product Type</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.productType}
-          onChangeText={(value) => updateOrderData('productType', value)}
-          placeholder="e.g., Clothing, Home Decor, Accessories"
-        />
-      </View>
+        {renderInput(
+          'Product Type',
+          'productType',
+          'e.g., Traditional Barong, Filipiniana Dress, Home Decor',
+          { required: true, helperText: 'What type of product are you looking for?' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Category</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.category}
-          onChangeText={(value) => updateOrderData('category', value)}
-          placeholder="e.g., Traditional, Modern"
-        />
-      </View>
+        {renderInput(
+          'Category',
+          'category',
+          'e.g., Traditional, Modern, Contemporary',
+          { helperText: 'What style or category best describes this?' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Quantity</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.quantity}
-          onChangeText={(value) => updateOrderData('quantity', value)}
-          placeholder="1"
-          keyboardType="numeric"
-        />
-      </View>
-    </ScrollView>
+        {renderInput(
+          'Quantity',
+          'quantity',
+          '1',
+          { keyboardType: 'numeric', required: true, helperText: 'How many items do you need?' }
+        )}
+
+        <View style={styles.stepFooterSpace} />
+      </ScrollView>
+    </Animated.View>
   );
 
   const renderStep2 = () => (
-    <ScrollView style={styles.stepContent}>
-      <Text style={styles.stepTitle}>Design & Style</Text>
-      <Text style={styles.stepDescription}>Choose colors and design preferences</Text>
+    <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
+      <ScrollView 
+        style={styles.stepContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.stepHeader}>
+          <Text style={styles.stepTitle}>Design Your Vision</Text>
+          <Text style={styles.stepSubtitle}>Choose colors and describe your ideal design</Text>
+        </View>
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Primary Color</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.primaryColor}
-          onChangeText={(value) => updateOrderData('primaryColor', value)}
-          placeholder="e.g., Red, Blue, Green"
-        />
-      </View>
+        {renderInput(
+          'Primary Color',
+          'primaryColor',
+          'e.g., Maroon, Royal Blue, Emerald Green',
+          { required: true, helperText: 'Main color for your product' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Secondary Color</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.secondaryColor}
-          onChangeText={(value) => updateOrderData('secondaryColor', value)}
-          placeholder="e.g., Gold, Silver"
-        />
-      </View>
+        {renderInput(
+          'Secondary Color',
+          'secondaryColor',
+          'e.g., Gold, Silver, White (optional)',
+          { helperText: 'Accent or complementary color' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Specifications</Text>
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          value={orderData.specifications}
-          onChangeText={(value) => updateOrderData('specifications', value)}
-          placeholder="Describe your design preferences..."
-          multiline
-          numberOfLines={4}
-        />
-      </View>
-    </ScrollView>
+        {renderInput(
+          'Design Specifications',
+          'specifications',
+          'Describe your design preferences, patterns, embroidery details, or any specific style elements you want...',
+          { multiline: true, numberOfLines: 5, maxLength: 500, helperText: 'Be as detailed as you like!' }
+        )}
+
+        <View style={styles.stepFooterSpace} />
+      </ScrollView>
+    </Animated.View>
   );
 
   const renderStep3 = () => (
-    <ScrollView style={styles.stepContent}>
-      <Text style={styles.stepTitle}>Specifications</Text>
-      <Text style={styles.stepDescription}>Set size, material, and other specifications</Text>
+    <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
+      <ScrollView 
+        style={styles.stepContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.stepHeader}>
+          <Text style={styles.stepTitle}>Technical Details</Text>
+          <Text style={styles.stepSubtitle}>Specify dimensions, materials, and special requirements</Text>
+        </View>
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Size</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.size}
-          onChangeText={(value) => updateOrderData('size', value)}
-          placeholder="e.g., Small, Medium, Large or 30x40 cm"
-        />
-      </View>
+        {renderInput(
+          'Size',
+          'size',
+          'e.g., Small, Medium, Large, XL, or 30x40 cm',
+          { required: true, helperText: 'Provide size or dimensions' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Material</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.material}
-          onChangeText={(value) => updateOrderData('material', value)}
-          placeholder="e.g., Cotton, Silk, Wool"
-        />
-      </View>
+        {renderInput(
+          'Material',
+          'material',
+          'e.g., Piña fabric, Jusi, Silk, Cotton, Wood',
+          { helperText: 'Preferred material or fabric type' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Special Instructions</Text>
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          value={orderData.specialInstructions}
-          onChangeText={(value) => updateOrderData('specialInstructions', value)}
-          placeholder="Any special requirements or details..."
-          multiline
-          numberOfLines={4}
-        />
-      </View>
-    </ScrollView>
+        {renderInput(
+          'Special Instructions',
+          'specialInstructions',
+          'Any special requirements, deadlines, gift wrapping needs, or other important details...',
+          { multiline: true, numberOfLines: 5, maxLength: 500 }
+        )}
+
+        <View style={styles.stepFooterSpace} />
+      </ScrollView>
+    </Animated.View>
   );
 
   const renderStep4 = () => (
-    <ScrollView style={styles.stepContent}>
-      <Text style={styles.stepTitle}>Contact & Delivery</Text>
-      <Text style={styles.stepDescription}>Provide your contact and delivery information</Text>
+    <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
+      <ScrollView 
+        style={styles.stepContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.stepHeader}>
+          <Text style={styles.stepTitle}>Almost Done!</Text>
+          <Text style={styles.stepSubtitle}>How can we reach you and deliver your order?</Text>
+        </View>
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Full Name</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.name}
-          onChangeText={(value) => updateOrderData('name', value)}
-          placeholder="Enter your full name"
-        />
-      </View>
+        {renderInput(
+          'Full Name',
+          'name',
+          'Juan Dela Cruz',
+          { required: true, helperText: 'Your complete name' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Email</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.email}
-          onChangeText={(value) => updateOrderData('email', value)}
-          placeholder="your.email@example.com"
-          keyboardType="email-address"
-        />
-      </View>
+        {renderInput(
+          'Email Address',
+          'email',
+          'your.email@example.com',
+          { keyboardType: 'email-address', required: true, helperText: 'For order confirmations and updates' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Phone</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.phone}
-          onChangeText={(value) => updateOrderData('phone', value)}
-          placeholder="+63 XXX XXX XXXX"
-          keyboardType="phone-pad"
-        />
-      </View>
+        {renderInput(
+          'Phone Number',
+          'phone',
+          '+63 XXX XXX XXXX',
+          { keyboardType: 'phone-pad', required: true, helperText: 'We may call for order clarifications' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Delivery Address</Text>
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          value={orderData.deliveryAddress}
-          onChangeText={(value) => updateOrderData('deliveryAddress', value)}
-          placeholder="Enter your complete delivery address"
-          multiline
-          numberOfLines={3}
-        />
-      </View>
+        {renderInput(
+          'Delivery Address',
+          'deliveryAddress',
+          'Complete address including street, barangay, city, and postal code',
+          { multiline: true, numberOfLines: 4, maxLength: 300, helperText: 'Where should we deliver your order?' }
+        )}
 
-      <View style={styles.formGroup}>
-        <Text style={styles.label}>Budget Range (optional)</Text>
-        <TextInput
-          style={styles.input}
-          value={orderData.budgetRange}
-          onChangeText={(value) => updateOrderData('budgetRange', value)}
-          placeholder="e.g., 5000-10000"
-        />
-      </View>
-    </ScrollView>
+        {renderInput(
+          'Budget Range',
+          'budgetRange',
+          'e.g., ₱5,000 - ₱10,000 (optional)',
+          { helperText: 'Helps us provide accurate quotes' }
+        )}
+
+        <View style={styles.stepFooterSpace} />
+      </ScrollView>
+    </Animated.View>
   );
 
   const renderCurrentStep = () => {
@@ -377,13 +460,20 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView 
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+    >
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={onBack}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Custom Order Wizard</Text>
+        <View style={styles.headerTextContainer}>
+          <Text style={styles.headerTitle}>Custom Order</Text>
+          <Text style={styles.headerSubtitle}>Create Your Unique Product</Text>
+        </View>
         <View style={styles.placeholder} />
       </View>
 
@@ -399,158 +489,260 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
           <TouchableOpacity
             style={[styles.navButton, styles.previousButton]}
             onPress={handlePrevious}
+            activeOpacity={0.7}
           >
-            <Text style={styles.previousButtonText}>Previous</Text>
+            <Text style={styles.previousButtonText}>← Back</Text>
           </TouchableOpacity>
         )}
         
         <TouchableHighlight
-          style={[styles.navButton, styles.nextButton, { backgroundColor: '#800000', minHeight: 50 }]}
+          style={[
+            styles.navButton, 
+            styles.nextButton,
+            currentStep === 1 && styles.nextButtonFullWidth,
+            submitting && styles.nextButtonDisabled
+          ]}
           onPress={(e) => handleNext(e)}
           disabled={submitting}
           underlayColor='#600000'
         >
-          <View style={{ alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+          <View style={styles.nextButtonContent}>
             {submitting ? (
-              <Text style={styles.nextButtonText}>Submitting...</Text>
+              <>
+                <Text style={styles.nextButtonText}>Submitting</Text>
+                <Text style={styles.submittingDots}>...</Text>
+              </>
             ) : (
               <Text style={styles.nextButtonText}>
-                {currentStep === 4 ? 'Submit Order' : 'Next →'}
+                {currentStep === 4 ? 'Submit Order ✓' : 'Continue →'}
               </Text>
             )}
           </View>
         </TouchableHighlight>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f5f5f7',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 20,
     backgroundColor: 'white',
     borderBottomWidth: 1,
-    borderBottomColor: '#e9ecef',
+    borderBottomColor: '#e5e5ea',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#f8f9fa',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#f5f5f7',
     justifyContent: 'center',
     alignItems: 'center',
   },
   backIcon: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 24,
+    fontWeight: '600',
     color: '#800000',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  placeholder: {
-    width: 40,
-  },
-  stepIndicator: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: 'white',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e9ecef',
-  },
-  stepItem: {
+  headerTextContainer: {
     flex: 1,
     alignItems: 'center',
   },
-  activeStep: {},
-  completedStep: {},
-  stepNumber: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#e9ecef',
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1c1c1e',
+    marginBottom: 2,
+  },
+  headerSubtitle: {
+    fontSize: 13,
+    color: '#8e8e93',
+  },
+  placeholder: {
+    width: 44,
+  },
+  stepIndicatorContainer: {
+    backgroundColor: 'white',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e5ea',
+  },
+  progressBarContainer: {
+    marginBottom: 20,
+  },
+  progressBarBackground: {
+    height: 6,
+    backgroundColor: '#e5e5ea',
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  progressBarFill: {
+    height: '100%',
+    backgroundColor: '#800000',
+    borderRadius: 3,
+  },
+  progressText: {
+    fontSize: 13,
+    color: '#8e8e93',
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  stepIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stepItemContainer: {
+    alignItems: 'center',
+  },
+  stepCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f5f5f7',
+    borderWidth: 2,
+    borderColor: '#e5e5ea',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
   },
-  activeStepNumber: {
+  activeStepCircle: {
     backgroundColor: '#800000',
+    borderColor: '#800000',
+    shadowColor: '#800000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  completedStepNumber: {
-    backgroundColor: '#28a745',
+  completedStepCircle: {
+    backgroundColor: '#34c759',
+    borderColor: '#34c759',
   },
-  stepNumberText: {
-    fontSize: 14,
+  stepCircleText: {
+    fontSize: 16,
     fontWeight: 'bold',
-    color: '#666',
+    color: '#8e8e93',
   },
-  activeStepNumberText: {
+  activeStepCircleText: {
     color: 'white',
   },
-  completedStepNumberText: {
+  completedStepCircleText: {
     color: 'white',
+    fontSize: 18,
   },
-  stepTitle: {
+  stepLabel: {
     fontSize: 12,
-    color: '#666',
-    textAlign: 'center',
+    color: '#8e8e93',
+    fontWeight: '500',
   },
-  activeStepTitle: {
+  activeStepLabel: {
     color: '#800000',
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
-  completedStepTitle: {
-    color: '#28a745',
+  completedStepLabel: {
+    color: '#34c759',
+    fontWeight: '600',
+  },
+  stepConnector: {
+    flex: 1,
+    height: 2,
+    backgroundColor: '#e5e5ea',
+    marginHorizontal: 4,
+    marginBottom: 32,
+  },
+  completedStepConnector: {
+    backgroundColor: '#34c759',
   },
   stepContent: {
     flex: 1,
     paddingHorizontal: 20,
-    paddingVertical: 20,
-    paddingBottom: 100, // Add padding for navigation buttons
+  },
+  stepHeader: {
+    paddingVertical: 24,
   },
   stepTitle: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#1c1c1e',
     marginBottom: 8,
   },
-  stepDescription: {
+  stepSubtitle: {
     fontSize: 16,
-    color: '#666',
-    marginBottom: 24,
+    color: '#8e8e93',
+    lineHeight: 22,
   },
   formGroup: {
     marginBottom: 24,
   },
+  labelContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   label: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: '#1c1c1e',
+  },
+  requiredStar: {
+    color: '#ff3b30',
+  },
+  charCount: {
+    fontSize: 13,
+    color: '#8e8e93',
+  },
+  helperText: {
+    fontSize: 13,
+    color: '#8e8e93',
     marginBottom: 8,
+    lineHeight: 18,
   },
   input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#e5e5ea',
+    borderRadius: 12,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 14,
     fontSize: 16,
     backgroundColor: 'white',
+    color: '#1c1c1e',
+  },
+  inputFocused: {
+    borderColor: '#800000',
+    backgroundColor: '#fff',
+    shadowColor: '#800000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  inputFilled: {
+    backgroundColor: '#fafafa',
   },
   textArea: {
-    height: 100,
+    height: 120,
     textAlignVertical: 'top',
+    paddingTop: 14,
+  },
+  stepFooterSpace: {
+    height: 100,
   },
   navigationButtons: {
     flexDirection: 'row',
@@ -558,49 +750,64 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     backgroundColor: 'white',
     borderTopWidth: 1,
-    borderTopColor: '#e9ecef',
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+    borderTopColor: '#e5e5ea',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 8,
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 10,
   },
   navButton: {
     flex: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
-    minHeight: 50,
+    minHeight: 54,
     justifyContent: 'center',
   },
   previousButton: {
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1,
-    borderColor: '#ddd',
+    backgroundColor: '#f5f5f7',
+    borderWidth: 2,
+    borderColor: '#e5e5ea',
     marginRight: 8,
   },
   nextButton: {
     backgroundColor: '#800000',
     marginLeft: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
+    shadowColor: '#800000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  nextButtonFullWidth: {
+    marginLeft: 0,
+  },
+  nextButtonDisabled: {
+    backgroundColor: '#c5c5c7',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  nextButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   previousButtonText: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
-    color: '#333',
+    color: '#1c1c1e',
   },
   nextButtonText: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
     color: 'white',
+  },
+  submittingDots: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: 'white',
+    marginLeft: 4,
   },
 });
 

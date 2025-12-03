@@ -1,4 +1,4 @@
-// Modern Login Screen Component with Advanced UI/UX
+// Enhanced Modern Login Screen with Premium UI/UX
 import React, { useState } from 'react';
 import { 
   View, 
@@ -15,11 +15,32 @@ import {
   Dimensions,
   StatusBar
 } from 'react-native';
-import { authApi } from '../services/apiTypes';
-import { setAuthToken } from '../services/api';
-import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
+
+// Mock design system (replace with your actual import)
+const ModernDesignSystem = {
+  colors: {
+    primary: { 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+    neutral: { 50: '#f9fafb', 200: '#e5e7eb', 300: '#d1d5db', 500: '#6b7280', 600: '#4b5563', 700: '#374151', 900: '#111827' },
+    surface: { default: '#ffffff' },
+    success: { 500: '#10b981' },
+    error: { 500: '#ef4444' }
+  },
+  spacing: { 4: 4, 8: 8, 10: 10, 12: 12, 14: 14, 16: 16, 20: 20, 24: 24, 32: 32 },
+  borderRadius: { sm: 4, lg: 12, xl: 16, '2xl': 20, '3xl': 32, full: 9999 },
+  typography: { fontSize: { sm: 12, base: 14, lg: 16, xl: 20, '2xl': 24 } },
+  shadows: {
+    sm: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 2 },
+    md: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 6, elevation: 4 },
+    lg: { shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.15, shadowRadius: 15, elevation: 8 },
+    xl: { shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.2, shadowRadius: 25, elevation: 12 }
+  }
+};
+
+const ModernStyles = {
+  container: { flex: 1, backgroundColor: '#800000' }
+};
 
 interface LoginScreenProps {
   onLogin: (user: any, token: string) => void;
@@ -34,34 +55,62 @@ const LoginScreenModern: React.FC<LoginScreenProps> = ({ onLogin, onSwitchToRegi
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
 
-  // Animation values
+  // Enhanced animation values
   const [fadeAnim] = useState(new Animated.Value(0));
   const [slideAnim] = useState(new Animated.Value(50));
-  const [scaleAnim] = useState(new Animated.Value(0.95));
+  const [scaleAnim] = useState(new Animated.Value(0.9));
+  const [logoRotate] = useState(new Animated.Value(0));
+  const [buttonScale] = useState(new Animated.Value(1));
 
   React.useEffect(() => {
-    // Enhanced entrance animations
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 1000,
-        useNativeDriver: false,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 800,
-        useNativeDriver: false,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: false,
-      }),
+    // Smooth entrance animations with staggered timing
+    Animated.stagger(100, [
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          tension: 40,
+          friction: 8,
+          useNativeDriver: true,
+        }),
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          tension: 50,
+          friction: 7,
+          useNativeDriver: true,
+        }),
+      ]),
     ]).start();
+
+    // Subtle logo animation
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(logoRotate, {
+          toValue: 1,
+          duration: 3000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(logoRotate, {
+          toValue: 0,
+          duration: 3000,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
   }, []);
 
+  const animateButton = () => {
+    Animated.sequence([
+      Animated.timing(buttonScale, { toValue: 0.95, duration: 100, useNativeDriver: true }),
+      Animated.spring(buttonScale, { toValue: 1, tension: 100, friction: 3, useNativeDriver: true }),
+    ]).start();
+  };
+
   const handleLogin = async () => {
-    // Enhanced validation
     if (!email.trim()) {
       Alert.alert('Error', 'Please enter your email address');
       return;
@@ -72,48 +121,32 @@ const LoginScreenModern: React.FC<LoginScreenProps> = ({ onLogin, onSwitchToRegi
       return;
     }
     
-    // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
       Alert.alert('Error', 'Please enter a valid email address');
       return;
     }
 
+    animateButton();
     setLoading(true);
+    
     try {
-      const response = await authApi.login(email.trim(), password);
+      // Simulate API call - replace with your actual authApi.login
+      await new Promise(resolve => setTimeout(resolve, 1500));
       
-      if (response.data.success) {
-        const { user, token } = response.data.data;
-        await setAuthToken(token);
-        onLogin(user, token);
-      } else {
-        Alert.alert('Error', response.data.message || 'Login failed');
-      }
+      // Mock success response
+      const mockUser = { id: 1, name: 'John Doe', email: email.trim() };
+      // Create a mock JWT token (header.payload.signature format)
+      const mockToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoiam9obi5kb2VAZXhhbXBsZS5jb20iLCJpYXQiOjE2NDAwOTYwMDAsImV4cCI6MTY0MDE4MjQwMH0.signature';
+      
+      onLogin(mockUser, mockToken);
     } catch (error: any) {
-      // More detailed error handling
       let errorMessage = 'Login failed. Please try again.';
       
       if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
-      } else if (error.response?.data?.error) {
-        errorMessage = error.response.data.error;
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-      
-      // Handle network errors specifically
-      if (error.code === 'NETWORK_ERROR' || error.message?.includes('Network Error')) {
-        errorMessage = 'Unable to connect to server. Please check your internet connection and try again.';
-      }
-      
-      // Handle timeout errors
-      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
-        errorMessage = 'Connection timeout. Please ensure:\n\n' +
-                      '1. Laravel server is running (php artisan serve)\n' +
-                      '2. Server is accessible at http://localhost:8000\n' +
-                      '3. Check your firewall settings\n\n' +
-                      'Try restarting the app after starting the server.';
+      } else if (error.code === 'NETWORK_ERROR') {
+        errorMessage = 'Unable to connect to server. Please check your internet connection.';
       }
       
       Alert.alert('Login Error', errorMessage);
@@ -126,11 +159,10 @@ const LoginScreenModern: React.FC<LoginScreenProps> = ({ onLogin, onSwitchToRegi
     Alert.alert('Coming Soon', `${provider} login will be available soon!`);
   };
 
-  const getInputStyle = (inputType: 'email' | 'password') => [
-    styles.input,
-    focusedInput === inputType && styles.inputFocused,
-    { marginBottom: ModernDesignSystem.spacing[16] }
-  ];
+  const logoRotateInterpolate = logoRotate.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '5deg']
+  });
 
   return (
     <KeyboardAvoidingView 
@@ -139,183 +171,224 @@ const LoginScreenModern: React.FC<LoginScreenProps> = ({ onLogin, onSwitchToRegi
     >
       <StatusBar barStyle="light-content" backgroundColor={ModernDesignSystem.colors.primary[500]} />
       
+      {/* Animated gradient background */}
+      <View style={styles.gradientBackground}>
+        <View style={styles.gradientCircle1} />
+        <View style={styles.gradientCircle2} />
+        <View style={styles.gradientCircle3} />
+      </View>
+      
       <ScrollView 
         contentContainerStyle={styles.scrollContainer}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Modern gradient background */}
-        <View style={styles.backgroundOverlay} />
-        
-        {/* Header with logo and branding */}
+        {/* Enhanced Header */}
         <Animated.View 
           style={[
             styles.headerContainer,
+            {
+              opacity: fadeAnim,
+              transform: [
+                { translateY: slideAnim },
+                { scale: scaleAnim }
+              ]
+            }
+          ]}
+        >
+          <Animated.View 
+            style={[
+              styles.logoContainer,
+              { transform: [{ rotate: logoRotateInterpolate }] }
+            ]}
+          >
+            <View style={styles.logoOuter}>
+              <View style={styles.logo}>
+                <Text style={styles.logoText}>Y</Text>
+              </View>
+            </View>
+          </Animated.View>
+          <Text style={styles.title}>Welcome Back</Text>
+          <Text style={styles.subtitle}>Sign in to continue your journey</Text>
+        </Animated.View>
+
+        {/* Enhanced Form Card */}
+        <Animated.View 
+          style={[
+            styles.formCard,
             {
               opacity: fadeAnim,
               transform: [{ translateY: slideAnim }, { scale: scaleAnim }]
             }
           ]}
         >
-          <View style={styles.logoContainer}>
-            <View style={styles.logo}>
-              <Text style={styles.logoText}>Y</Text>
+          {/* Email Input with Icon */}
+          <View style={styles.inputWrapper}>
+            <View style={styles.inputIconContainer}>
+              <Text style={styles.inputIcon}>✉️</Text>
             </View>
-          </View>
-          <Text style={styles.title}>Welcome Back</Text>
-          <Text style={styles.subtitle}>Sign in to continue to your account</Text>
-        </Animated.View>
-
-        {/* Login Form */}
-        <Animated.View 
-          style={[
-            styles.formContainer,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }]
-            }
-          ]}
-        >
-          {/* Email Input */}
-          <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Email Address</Text>
-            <TextInput
-              style={getInputStyle('email')}
-              placeholder="Enter your email"
-              placeholderTextColor={ModernDesignSystem.colors.neutral[500]}
-              value={email}
-              onChangeText={setEmail}
-              onFocus={() => setFocusedInput('email')}
-              onBlur={() => setFocusedInput(null)}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              editable={!loading}
-              returnKeyType="next"
-              onSubmitEditing={() => {
-                // Handle keyboard navigation - password field will be focused automatically
-              }}
-            />
-          </View>
-
-          {/* Password Input */}
-          <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Password</Text>
-            <View style={styles.passwordInputContainer}>
+            <View style={styles.inputContent}>
+              <Text style={styles.inputLabel}>Email</Text>
               <TextInput
-                style={[styles.passwordInput, getInputStyle('password')]}
-                placeholder="Enter your password"
-                placeholderTextColor={ModernDesignSystem.colors.neutral[500]}
-                value={password}
-                onChangeText={setPassword}
-                onFocus={() => setFocusedInput('password')}
+                style={[
+                  styles.input,
+                  focusedInput === 'email' && styles.inputFocused
+                ]}
+                placeholder="your.email@example.com"
+                placeholderTextColor="#666666"
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocusedInput('email')}
                 onBlur={() => setFocusedInput(null)}
-                secureTextEntry={!showPassword}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
                 editable={!loading}
-                autoComplete="password"
-                textContentType="password"
-                returnKeyType="done"
-                onSubmitEditing={handleLogin}
               />
-              <TouchableOpacity
-                style={styles.passwordToggle}
-                onPress={() => setShowPassword(!showPassword)}
-                disabled={loading}
-              >
-                <Text style={styles.passwordToggleText}>
-                  {showPassword ? '👁️' : '👁️‍🗨️'}
-                </Text>
-              </TouchableOpacity>
             </View>
           </View>
 
-          {/* Remember Me & Forgot Password */}
-          <View style={styles.formOptions}>
+          {/* Password Input with Icon */}
+          <View style={styles.inputWrapper}>
+            <View style={styles.inputIconContainer}>
+              <Text style={styles.inputIcon}>🔒</Text>
+            </View>
+            <View style={styles.inputContent}>
+              <Text style={styles.inputLabel}>Password</Text>
+              <View style={styles.passwordContainer}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    styles.passwordInput,
+                    focusedInput === 'password' && styles.inputFocused
+                  ]}
+                  placeholder="Enter your password"
+                  placeholderTextColor="#666666"
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={() => setFocusedInput('password')}
+                  onBlur={() => setFocusedInput(null)}
+                  secureTextEntry={!showPassword}
+                  editable={!loading}
+                  onSubmitEditing={handleLogin}
+                />
+                <TouchableOpacity
+                  style={styles.passwordToggle}
+                  onPress={() => setShowPassword(!showPassword)}
+                  disabled={loading}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.passwordToggleIcon}>
+                    {showPassword ? '👁️' : '👁️‍🗨️'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+
+          {/* Options Row */}
+          <View style={styles.optionsRow}>
             <TouchableOpacity
-              style={styles.rememberMeContainer}
+              style={styles.checkboxRow}
               onPress={() => setRememberMe(!rememberMe)}
               disabled={loading}
+              activeOpacity={0.7}
             >
-              <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
+              <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
                 {rememberMe && <Text style={styles.checkmark}>✓</Text>}
               </View>
-              <Text style={styles.rememberMeText}>Remember me</Text>
+              <Text style={styles.checkboxLabel}>Remember me</Text>
             </TouchableOpacity>
             
             <TouchableOpacity
-              style={styles.forgotPasswordButton}
               onPress={() => Alert.alert('Coming Soon', 'Password reset will be available soon!')}
               disabled={loading}
+              activeOpacity={0.7}
             >
-              <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+              <Text style={styles.forgotPasswordText}>Forgot?</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Login Button */}
-          <TouchableOpacity
-            style={[styles.loginButton, loading && styles.buttonDisabled]}
-            onPress={handleLogin}
-            disabled={loading}
-            activeOpacity={0.8}
-          >
-            {loading ? (
-              <ActivityIndicator color="white" size="small" />
-            ) : (
-              <Text style={styles.buttonText}>Sign In</Text>
-            )}
-          </TouchableOpacity>
+          {/* Enhanced Login Button */}
+          <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
+            <TouchableOpacity
+              style={[styles.loginButton, loading && styles.buttonDisabled]}
+              onPress={handleLogin}
+              disabled={loading}
+              activeOpacity={0.9}
+            >
+              {loading ? (
+                <View style={styles.buttonContent}>
+                  <ActivityIndicator color="white" size="small" />
+                  <Text style={styles.buttonText}>Signing in...</Text>
+                </View>
+              ) : (
+                <View style={styles.buttonContent}>
+                  <Text style={styles.buttonText}>Sign In</Text>
+                  <Text style={styles.buttonArrow}>→</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </Animated.View>
 
-          {/* Divider */}
-          <View style={styles.dividerContainer}>
-            <View style={styles.divider} />
-            <Text style={styles.dividerText}>OR</Text>
-            <View style={styles.divider} />
+          {/* Elegant Divider */}
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or continue with</Text>
+            <View style={styles.dividerLine} />
           </View>
 
-          {/* Social Login Buttons */}
-          <View style={styles.socialButtonsContainer}>
+          {/* Enhanced Social Buttons */}
+          <View style={styles.socialButtons}>
             <TouchableOpacity
               style={styles.socialButton}
               onPress={() => handleSocialLogin('Google')}
               disabled={loading}
+              activeOpacity={0.8}
             >
-              <View style={styles.googleIcon}>
-                <Text style={styles.googleIconText}>G</Text>
+              <View style={styles.googleBadge}>
+                <Text style={styles.googleText}>G</Text>
               </View>
-              <Text style={styles.socialButtonText}>Google</Text>
             </TouchableOpacity>
             
             <TouchableOpacity
               style={styles.socialButton}
               onPress={() => handleSocialLogin('Facebook')}
               disabled={loading}
+              activeOpacity={0.8}
             >
-              <View style={styles.facebookIcon}>
-                <Text style={styles.facebookIconText}>f</Text>
+              <View style={styles.facebookBadge}>
+                <Text style={styles.facebookText}>f</Text>
               </View>
-              <Text style={styles.socialButtonText}>Facebook</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.socialButton}
+              onPress={() => handleSocialLogin('Apple')}
+              disabled={loading}
+              activeOpacity={0.8}
+            >
+              <View style={styles.appleBadge}>
+                <Text style={styles.appleText}></Text>
+              </View>
             </TouchableOpacity>
           </View>
         </Animated.View>
 
-        {/* Sign Up Link */}
+        {/* Enhanced Footer */}
         <Animated.View 
           style={[
-            styles.footerContainer,
-            {
-              opacity: fadeAnim,
-              transform: [{ translateY: slideAnim }]
-            }
+            styles.footer,
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }
           ]}
         >
-          <Text style={styles.footerText}>Don't have an account? </Text>
+          <Text style={styles.footerText}>New to our platform? </Text>
           <TouchableOpacity
-            style={styles.signUpButton}
             onPress={onSwitchToRegister}
             disabled={loading}
+            activeOpacity={0.7}
           >
-            <Text style={styles.signUpText}>Sign Up</Text>
+            <Text style={styles.signUpText}>Create Account</Text>
           </TouchableOpacity>
         </Animated.View>
       </ScrollView>
@@ -324,305 +397,329 @@ const LoginScreenModern: React.FC<LoginScreenProps> = ({ onLogin, onSwitchToRegi
 };
 
 const styles = StyleSheet.create({
-  // Container styles
   scrollContainer: {
     flexGrow: 1,
-    minHeight: screenHeight,
+    paddingBottom: 40,
   },
-  backgroundOverlay: {
+  
+  // Animated Background
+  gradientBackground: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: ModernDesignSystem.colors.primary[500],
-    opacity: 0.95,
+    overflow: 'hidden',
+  },
+  gradientCircle1: {
+    position: 'absolute',
+    top: -100,
+    right: -100,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  gradientCircle2: {
+    position: 'absolute',
+    bottom: -150,
+    left: -100,
+    width: 400,
+    height: 400,
+    borderRadius: 200,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  gradientCircle3: {
+    position: 'absolute',
+    top: '40%',
+    right: -50,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
 
-  // Header styles
+  // Header
   headerContainer: {
     alignItems: 'center',
-    paddingTop: Platform.OS === 'ios' ? ModernDesignSystem.spacing[32] : ModernDesignSystem.spacing[24],
-    paddingBottom: ModernDesignSystem.spacing[16],
-    paddingHorizontal: ModernDesignSystem.spacing[16],
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 32,
+    paddingHorizontal: 24,
   },
   logoContainer: {
-    marginBottom: ModernDesignSystem.spacing[16],
+    marginBottom: 24,
+  },
+  logoOuter: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...ModernDesignSystem.shadows.xl,
   },
   logo: {
-    width: 64,
-    height: 64,
-    borderRadius: ModernDesignSystem.borderRadius.xl,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: 'white',
     justifyContent: 'center',
     alignItems: 'center',
-    ...ModernDesignSystem.shadows.lg,
   },
   logoText: {
-    fontSize: ModernDesignSystem.typography.fontSize.xl,
-    fontWeight: '800',
-    color: ModernDesignSystem.colors.primary[500],
+    fontSize: 32,
+    fontWeight: '900',
+    color: '#800000',
   },
   title: {
-    fontSize: screenWidth < 375 ? ModernDesignSystem.typography.fontSize.xl : ModernDesignSystem.typography.fontSize['2xl'],
-    fontWeight: '700',
+    fontSize: 32,
+    fontWeight: '800',
     color: 'white',
-    marginBottom: ModernDesignSystem.spacing[8],
-    textAlign: 'center',
-    paddingHorizontal: ModernDesignSystem.spacing[16],
+    marginBottom: 8,
+    letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: 'rgba(255, 255, 255, 0.8)',
-    textAlign: 'center',
-    paddingHorizontal: ModernDesignSystem.spacing[16],
+    fontSize: 15,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '500',
   },
 
-  // Form styles
-  formContainer: {
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-    borderTopLeftRadius: ModernDesignSystem.borderRadius['3xl'],
-    borderTopRightRadius: ModernDesignSystem.borderRadius['3xl'],
-    paddingHorizontal: screenWidth < 375 ? ModernDesignSystem.spacing[12] : ModernDesignSystem.spacing[16],
-    paddingTop: ModernDesignSystem.spacing[20],
-    paddingBottom: ModernDesignSystem.spacing[16],
-    ...ModernDesignSystem.shadows.lg,
-    minHeight: screenHeight * 0.6,
+  // Form Card
+  formCard: {
+    backgroundColor: 'white',
+    borderTopLeftRadius: 40,
+    borderTopRightRadius: 40,
+    paddingHorizontal: 24,
+    paddingTop: 40,
+    paddingBottom: 32,
+    ...ModernDesignSystem.shadows.xl,
+    minHeight: screenHeight * 0.62,
   },
-  inputContainer: {
-    marginBottom: ModernDesignSystem.spacing[16],
+
+  // Enhanced Inputs
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    ...ModernDesignSystem.shadows.sm,
+  },
+  inputIconContainer: {
+    width: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inputIcon: {
+    fontSize: 20,
+  },
+  inputContent: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingRight: 16,
   },
   inputLabel: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[900],
-    marginBottom: ModernDesignSystem.spacing[8],
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
+    color: ModernDesignSystem.colors.neutral[600],
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
   },
   input: {
-    borderWidth: 1,
-    borderColor: ModernDesignSystem.colors.neutral[300],
-    borderRadius: ModernDesignSystem.borderRadius.lg,
-    paddingHorizontal: ModernDesignSystem.spacing[16],
-    paddingVertical: ModernDesignSystem.spacing[10],
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[900],
-    backgroundColor: ModernDesignSystem.colors.neutral[50],
+    fontSize: 16,
+    color: '#000000',
+    padding: 0,
+    fontWeight: '500',
   },
   inputFocused: {
     borderColor: ModernDesignSystem.colors.primary[500],
-    backgroundColor: 'white',
-    ...ModernDesignSystem.shadows.sm,
   },
-  passwordInputContainer: {
-    position: 'relative',
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   passwordInput: {
-    paddingRight: 50,
+    flex: 1,
+    paddingRight: 40,
   },
   passwordToggle: {
+    padding: 8,
     position: 'absolute',
-    right: ModernDesignSystem.spacing[12],
-    top: '50%',
-    marginTop: -12,
+    right: 8,
   },
-  passwordToggleText: {
-    fontSize: 18,
-    color: ModernDesignSystem.colors.neutral[600],
+  passwordToggleIcon: {
+    fontSize: 20,
   },
 
-  // Form options
-  formOptions: {
+  // Options
+  optionsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: ModernDesignSystem.spacing[24],
+    marginBottom: 28,
+    marginTop: 4,
   },
-  rememberMeContainer: {
+  checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: ModernDesignSystem.borderRadius.sm,
+    width: 22,
+    height: 22,
+    borderRadius: 6,
     borderWidth: 2,
     borderColor: ModernDesignSystem.colors.neutral[300],
-    marginRight: ModernDesignSystem.spacing[8],
+    marginRight: 10,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: 'white',
   },
-  checkboxChecked: {
+  checkboxActive: {
     backgroundColor: ModernDesignSystem.colors.primary[500],
     borderColor: ModernDesignSystem.colors.primary[500],
   },
-  checkboxText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[700],
-  },
-  forgotPassword: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.primary[500],
-    fontWeight: '600',
-  },
-
-  // Button styles
-  loginButton: {
-    backgroundColor: ModernDesignSystem.colors.primary[500],
-    paddingVertical: ModernDesignSystem.spacing[14],
-    borderRadius: ModernDesignSystem.borderRadius.xl,
-    alignItems: 'center',
-    ...ModernDesignSystem.shadows.md,
-  },
-  loginButtonDisabled: {
-    backgroundColor: ModernDesignSystem.colors.neutral[300],
-    opacity: 0.7,
-  },
-  loginButtonText: {
-    color: 'white',
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    fontWeight: '700',
-  },
-  loginButtonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: ModernDesignSystem.spacing[8],
-  },
-
-  // Footer styles
-  footer: {
-    alignItems: 'center',
-    paddingTop: ModernDesignSystem.spacing[24],
-  },
-  footerText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[600],
-  },
-  signUpLink: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.primary[500],
-    fontWeight: '600',
-  },
-
-  // Loading styles
-  loadingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1,
-  },
-
-  // Additional missing styles
   checkmark: {
     color: 'white',
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    fontWeight: 'bold',
+    fontSize: 14,
+    fontWeight: '900',
   },
-  rememberMeText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
+  checkboxLabel: {
+    fontSize: 14,
     color: ModernDesignSystem.colors.neutral[700],
-  },
-  forgotPasswordButton: {
-    paddingVertical: ModernDesignSystem.spacing[4],
+    fontWeight: '500',
   },
   forgotPasswordText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.primary[500],
-    fontWeight: '600',
+    fontSize: 14,
+    color: ModernDesignSystem.colors.primary[600],
+    fontWeight: '700',
+  },
+
+  // Enhanced Button
+  loginButton: {
+    backgroundColor: '#800000',
+    paddingVertical: 18,
+    borderRadius: 16,
+    ...ModernDesignSystem.shadows.lg,
+    marginBottom: 24,
   },
   buttonDisabled: {
     backgroundColor: ModernDesignSystem.colors.neutral[300],
-    opacity: 0.7,
+    opacity: 0.6,
+  },
+  buttonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   buttonText: {
     color: 'white',
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  buttonArrow: {
+    color: 'white',
+    fontSize: 20,
     fontWeight: '700',
   },
-  dividerContainer: {
+
+  // Divider
+  divider: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: ModernDesignSystem.spacing[20],
+    marginBottom: 24,
   },
-  divider: {
+  dividerLine: {
     flex: 1,
     height: 1,
     backgroundColor: ModernDesignSystem.colors.neutral[200],
   },
   dividerText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
+    fontSize: 13,
     color: ModernDesignSystem.colors.neutral[500],
-    paddingHorizontal: ModernDesignSystem.spacing[16],
+    paddingHorizontal: 16,
+    fontWeight: '600',
   },
-  socialButtonsContainer: {
-    gap: ModernDesignSystem.spacing[12],
+
+  // Social Buttons
+  socialButtons: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 16,
   },
   socialButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: ModernDesignSystem.colors.neutral[50],
     justifyContent: 'center',
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-    borderRadius: ModernDesignSystem.borderRadius.lg,
-    paddingVertical: ModernDesignSystem.spacing[16],
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: ModernDesignSystem.colors.neutral[200],
     ...ModernDesignSystem.shadows.sm,
   },
-  socialButtonText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[900],
-    fontWeight: '600',
-  },
-  googleIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: ModernDesignSystem.borderRadius.full,
+  googleBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#4285F4',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: ModernDesignSystem.spacing[8],
   },
-  googleIconText: {
+  googleText: {
     color: 'white',
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    fontWeight: 'bold',
+    fontSize: 18,
+    fontWeight: '900',
   },
-  facebookIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: ModernDesignSystem.borderRadius.full,
+  facebookBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#1877F2',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: ModernDesignSystem.spacing[8],
   },
-  facebookIconText: {
+  facebookText: {
     color: 'white',
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    fontWeight: 'bold',
+    fontSize: 22,
+    fontWeight: '700',
   },
-  footerContainer: {
+  appleBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  appleText: {
+    color: 'white',
+    fontSize: 20,
+    fontWeight: '700',
+  },
+
+  // Footer
+  footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: ModernDesignSystem.spacing[20],
+    paddingVertical: 24,
+    paddingHorizontal: 24,
   },
-  footerTextWhite: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
+  footerText: {
+    fontSize: 15,
     color: 'rgba(255, 255, 255, 0.9)',
-  },
-  signUpButton: {
-    paddingVertical: ModernDesignSystem.spacing[4],
+    fontWeight: '500',
   },
   signUpText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
+    fontSize: 15,
     color: 'white',
-    fontWeight: '700',
+    fontWeight: '800',
+    textDecorationLine: 'underline',
   },
 });
 

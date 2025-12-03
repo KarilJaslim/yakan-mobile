@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, FlatList, Alert, ActivityIndicator, Modal } from 'react-native';
-import { orderApi, trackingApi } from '../services/apiTypes';
+import api from '../services/api';
 import OrderMapTrackingScreen from './OrderMapTrackingScreen';
 
 interface Order {
@@ -32,7 +32,7 @@ const OrderScreen: React.FC = () => {
   const loadOrders = async () => {
     try {
       setLoading(true);
-      const response = await orderApi.getOrders();
+      const response = await api.get('/orders');
       if (response.data.success) {
         setOrders(response.data.data);
       }
@@ -75,7 +75,7 @@ const OrderScreen: React.FC = () => {
 
   const viewOrderDetails = async (order: Order) => {
     try {
-      const response = await orderApi.getOrder(order.id);
+      const response = await api.get(`/orders/${order.id}`);
       if (response.data.success) {
         setSelectedOrder(response.data.data);
       }
@@ -89,7 +89,7 @@ const OrderScreen: React.FC = () => {
       setTrackingLoading(true);
       // Generate tracking number from order ID (format: YKAN-2024-{orderId})
       const trackingNumber = `YKAN-${new Date().getFullYear()}-${orderId.toString().padStart(5, '0')}`;
-      const response = await trackingApi.trackOrder(trackingNumber);
+      const response = await api.get(`/orders/track/${trackingNumber}`);
       
       if (response.data.success) {
         setTrackingData(response.data.data);

@@ -51,6 +51,7 @@ export interface ProductReview {
   created_at: string;
   updated_at: string;
   helpful_count: number;
+  verified_purchase?: boolean;
 }
 
 export interface Order {
@@ -91,11 +92,17 @@ export interface CustomOrder {
   delivery_address: string;
   additional_notes?: string;
   design_upload?: string;
-  status: 'pending' | 'approved' | 'in_progress' | 'completed' | 'cancelled';
+  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'approved' | 'in_progress' | 'completed';
   quoted_price?: number;
   final_price?: number;
   created_at: string;
   updated_at: string;
+  
+  // Tracking fields
+  tracking_number?: string;
+  shipped_at?: string;
+  delivered_at?: string;
+  estimated_delivery?: string;
   
   // Admin fields
   admin_notes?: string;
@@ -171,6 +178,8 @@ export interface PricingEstimate {
     colors_count: number;
     quantity: number;
     timeline: 'normal' | 'rush';
+    pattern_count?: number;
+    has_design_upload?: boolean;
   };
 }
 

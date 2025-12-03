@@ -39,9 +39,6 @@ import ErrorHandler from '../utils/ErrorHandler';
 import EnvironmentManager from '../config/environment';
 import ModernBottomNavigation from './ModernBottomNavigation';
 import { ModernDesignSystem, ModernStyles } from '../styles/ModernDesignSystem';
-import ProductSearchTest from './ProductSearchTest';
-import DiagnosticsScreen from './DiagnosticsScreen';
-import ApiTestScreen from './ApiTestScreen';
 import SimpleCustomOrderWizard from './SimpleCustomOrderWizard';
 
 function App() {
@@ -330,42 +327,21 @@ function App() {
           </LazyWrapper>
         );
       case 'product-detail':
+        if (!selectedProductId) {
+          setCurrentScreen('products');
+          return null;
+        }
         return (
           <LazyWrapper>
             <LazyProductDetailScreen 
-              productId={selectedProductId!}
-              onBack={() => {
-                console.log('🔙 Back from product detail');
-                setSelectedProductId(null);
-                setCurrentScreen('products');
-              }}
-              onAddToCart={(productId) => {
-                // Handle add to cart - update cart count
-                setCartCount(prev => prev + 1);
-                Alert.alert('Success', 'Product added to cart!');
-              }}
-              onBuyNow={(productId) => {
-                // Handle buy now - could go directly to checkout
-                Alert.alert('Success', 'Product added! Redirecting to cart...');
-                setCurrentScreen('cart');
-              }}
+              productId={selectedProductId}
+              onBack={() => setCurrentScreen('products')}
+              onAddToCart={() => setCartCount(prev => prev + 1)}
               onCheckout={() => {
                 setCurrentScreen('cart');
               }}
             />
           </LazyWrapper>
-        );
-      case 'diagnostics':
-        return (
-          <View style={styles.content}>
-            <DiagnosticsScreen />
-          </View>
-        );
-      case 'api-test':
-        return (
-          <View style={styles.content}>
-            <ApiTestScreen />
-          </View>
         );
       default:
         return (

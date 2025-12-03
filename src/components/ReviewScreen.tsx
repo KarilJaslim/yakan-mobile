@@ -12,7 +12,8 @@ import {
   FlatList,
   Dimensions
 } from 'react-native';
-import { reviewApi, ProductReview } from '../services/apiTypes';
+import { ProductReview } from '../services/apiTypes';
+import api from '../services/api';
 
 interface ReviewScreenProps {
   productId: number;
@@ -44,7 +45,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({
   const loadReviews = async () => {
     try {
       setLoading(true);
-      const response = await reviewApi.getProductReviews(productId);
+      const response = await api.get(`/products/${productId}/reviews`);
       if (response.data.success) {
         setReviews(response.data.data);
       }
@@ -73,9 +74,9 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
       let response;
       if (editingReview) {
-        response = await reviewApi.updateReview(editingReview.id, reviewData);
+        response = await api.put(`/reviews/${editingReview.id}`, reviewData);
       } else {
-        response = await reviewApi.submitReview(productId, reviewData);
+        response = await api.post(`/products/${productId}/reviews`, reviewData);
       }
 
       if (response.data.success) {
@@ -114,7 +115,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({
           style: 'destructive',
           onPress: async () => {
             try {
-              const response = await reviewApi.deleteReview(review.id);
+              const response = await api.delete(`/reviews/${review.id}`);
               if (response.data.success) {
                 Alert.alert('Success', 'Review deleted successfully!');
                 loadReviews();
@@ -176,7 +177,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({
       <View style={styles.reviewActions}>
         <TouchableOpacity
           style={styles.helpfulButton}
-          onPress={() => reviewApi.markReviewHelpful(item.id)}
+          onPress={() => api.post(`/reviews/${item.id}/helpful`)}
         >
           <Text style={styles.helpfulText}>👍 Helpful</Text>
         </TouchableOpacity>

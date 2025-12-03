@@ -51,6 +51,16 @@ const api = axios.create({
 api.interceptors.request.use(
   async (config) => {
     try {
+      // Development bypass - skip auth for development if no token
+      if (envConfig.environment === 'development') {
+        const token = await AsyncStorage.getItem('auth_token');
+        if (!token) {
+          // In development, allow requests without auth token for testing
+          console.log('🔓 Development mode: Allowing request without auth token');
+          return config;
+        }
+      }
+      
       // Get token from AsyncStorage
       const token = await AsyncStorage.getItem('auth_token');
       if (token) {

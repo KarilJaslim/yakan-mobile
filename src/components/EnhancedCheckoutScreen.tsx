@@ -19,7 +19,8 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import QRCode from 'react-native-qrcode-svg';
-import { cartApi, Product } from '../services/apiTypes';
+import { Product } from '../services/apiTypes';
+import api from '../services/api';
 import PaymentService, { PaymentMethod, SavedPaymentMethod, PaymentRequest } from '../services/PaymentService';
 import SandboxPaymentScreen from './SandboxPaymentScreen';
 import ModernDesignSystem from '../styles/ModernDesignSystem';

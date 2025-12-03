@@ -7,7 +7,8 @@ import {
   ActivityIndicator,
   Animated,
 } from 'react-native';
-import { orderApi, CustomOrderRequest, PricingEstimate } from '../services/apiTypes';
+import { CustomOrderRequest, PricingEstimate } from '../services/apiTypes';
+import api from '../services/api';
 
 interface PricingCalculatorComponentProps {
   orderData: Partial<CustomOrderRequest>;
@@ -77,7 +78,7 @@ const PricingCalculatorComponent: React.FC<PricingCalculatorComponentProps> = ({
 
     try {
       // First try to get pricing from API
-      const response = await orderApi.getPricingEstimate(orderData);
+      const response = await api.post('/pricing/estimate', orderData);
       
       if (response.data.success) {
         setPricingEstimate(response.data.data);
@@ -149,7 +150,7 @@ const PricingCalculatorComponent: React.FC<PricingCalculatorComponentProps> = ({
 
     // Determine estimated time based on complexity and quantity
     let estimatedTime = '';
-    if (factors.complexity === 'easy') {
+    if (factors.complexity === 'low') {
       estimatedTime = factors.quantity <= 2 ? '2-3 days' : factors.quantity <= 5 ? '4-5 days' : '1-2 weeks';
     } else if (factors.complexity === 'medium') {
       estimatedTime = factors.quantity <= 2 ? '3-4 days' : factors.quantity <= 5 ? '5-7 days' : '2-3 weeks';
@@ -278,7 +279,7 @@ const PricingCalculatorComponent: React.FC<PricingCalculatorComponentProps> = ({
                 </View>
               )}
               
-              {pricingEstimate.breakdown.rush_fee > 0 && (
+              {pricingEstimate.breakdown.rush_fee && pricingEstimate.breakdown.rush_fee > 0 && (
                 <View style={styles.breakdownRow}>
                   <Text style={styles.breakdownLabel}>Rush Fee</Text>
                   <Text style={styles.breakdownValue}>+₱{pricingEstimate.breakdown.rush_fee.toFixed(2)}</Text>

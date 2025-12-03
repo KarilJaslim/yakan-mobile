@@ -12,7 +12,8 @@ import {
   Dimensions,
   Linking,
 } from 'react-native';
-import { orderApi, CustomOrder } from '../services/apiTypes';
+import { CustomOrder } from '../services/apiTypes';
+import api from '../services/api';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -64,7 +65,7 @@ const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
   const loadTrackingInfo = async () => {
     try {
       setLoading(true);
-      const response = await orderApi.getCustomOrder(orderId!);
+      const response = await api.get(`/custom-orders/${orderId}`);
       
       if (response.data.success) {
         const order = response.data.data;

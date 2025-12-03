@@ -15,7 +15,8 @@ import {
   StatusBar,
   Animated
 } from 'react-native';
-import { productApi, Product, cartApi, CartItem as ApiCartItem } from '../services/apiTypes';
+import { Product, CartItem as ApiCartItem } from '../services/apiTypes';
+import api from '../services/api';
 import ProductDetailScreen from './ProductDetailScreen';
 import EnhancedCheckoutScreen from './EnhancedCheckoutScreen';
 import { useAuthErrorHandler } from '../hooks/useAuthErrorHandler';
@@ -78,7 +79,7 @@ const ProductListScreen: React.FC = () => {
   // Load cart items for checkout
   const loadCartItems = async () => {
     try {
-      const response = await cartApi.getCart();
+      const response = await api.get('/cart');
       if (response.data && response.data.success) {
         const apiCartItems: ApiCartItem[] = response.data.data || [];
         const mappedItems = apiCartItems.map(mapApiCartItemToCartItem);
@@ -143,7 +144,7 @@ const ProductListScreen: React.FC = () => {
       setLoading(true);
       console.log('🔄 Starting fetchProducts...');
       
-      const response = await productApi.getProducts();
+      const response = await api.get('/products');
       console.log('🔍 Full API Response:', response); // Debug log
       console.log('🔍 Response data:', response.data); // Debug log
       console.log('🔍 Response data success:', response.data?.success); // Debug log
@@ -188,19 +189,15 @@ const ProductListScreen: React.FC = () => {
       
       const normalizedProducts = normalizeProductsImages(productsData) as Product[];
       setProducts(normalizedProducts);
-    } else {
-      console.log('❌ No valid products data found');
-      setProducts([]); // Set empty array instead of mock data
+    } catch (error: any) {
       console.error('❌ FETCH ERROR:', error);
       console.error('❌ Error message:', error.message);
       console.error('❌ Error response:', error.response);
       console.error('❌ Error status:', error.response?.status);
       handleAuthError(error);
-      console.error('Failed to fetch products:', error.message);
-      setProducts([]); // Ensure products is empty array on error
+      setProducts([]); // Set empty array on error
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -213,7 +210,7 @@ const ProductListScreen: React.FC = () => {
     try {
       setAddingToCart(prev => ({ ...prev, [productId]: true }));
       
-      const response = await cartApi.addToCart(productId, 1);
+      const response = await api.post('/cart/add', { product_id: productId, quantity: 1 });
       
       if (response.data.success) {
         // You could show a success message or update UI here
@@ -234,7 +231,7 @@ const ProductListScreen: React.FC = () => {
       setBuyingNow(prev => ({ ...prev, [productId]: true }));
       console.log('🔄 Starting buy now for product:', productId);
       
-      const response = await cartApi.addToCart(productId, 1);
+      const response = await api.post('/cart/add', { product_id: productId, quantity: 1 });
       console.log('🛒 Add to cart response:', response);
       
       if (response.data?.success) {
@@ -746,6 +743,120 @@ const styles = StyleSheet.create({
   refreshButtonText: {
     color: 'white',
     fontSize: ModernDesignSystem.typography.fontSize.base,
+    fontWeight: '600',
+  },
+
+  // Additional missing styles
+  imageContainer: {
+    position: 'relative',
+    backgroundColor: ModernDesignSystem.colors.neutral[100],
+  },
+  noImageContainer: {
+    width: '100%',
+    height: 150,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: ModernDesignSystem.colors.neutral[100],
+  },
+  noImageIcon: {
+    fontSize: 32,
+    opacity: 0.5,
+  },
+  noImageText: {
+    fontSize: ModernDesignSystem.typography.fontSize.sm,
+    color: ModernDesignSystem.colors.neutral[500],
+    marginTop: ModernDesignSystem.spacing[4],
+  },
+  quickViewBadge: {
+    position: 'absolute',
+    top: ModernDesignSystem.spacing[8],
+    right: ModernDesignSystem.spacing[8],
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    borderRadius: ModernDesignSystem.borderRadius.full,
+    padding: ModernDesignSystem.spacing[4],
+  },
+  quickViewIcon: {
+    fontSize: 16,
+    color: 'white',
+  },
+  productSubtitle: {
+    fontSize: ModernDesignSystem.typography.fontSize.sm,
+    color: ModernDesignSystem.colors.neutral[600],
+    marginBottom: ModernDesignSystem.spacing[8],
+  },
+  priceRatingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: ModernDesignSystem.spacing[8],
+  },
+  priceContainer: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  price: {
+    fontSize: ModernDesignSystem.typography.fontSize.lg,
+    fontWeight: '700',
+    color: ModernDesignSystem.colors.primary[500],
+  },
+  stockStatus: {
+    fontSize: ModernDesignSystem.typography.fontSize.xs,
+    color: ModernDesignSystem.colors.neutral[600],
+    fontStyle: 'italic',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: ModernDesignSystem.spacing[8],
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  addToCartIcon: {
+    fontSize: 16,
+    color: 'white',
+    marginRight: ModernDesignSystem.spacing[4],
+  },
+  addToCartText: {
+    fontSize: ModernDesignSystem.typography.fontSize.sm,
+    color: 'white',
+    fontWeight: '600',
+  },
+  buyNowIcon: {
+    fontSize: 16,
+    color: 'white',
+    marginRight: ModernDesignSystem.spacing[4],
+  },
+  buyNowText: {
+    fontSize: ModernDesignSystem.typography.fontSize.sm,
+    color: 'white',
+    fontWeight: '600',
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    gap: ModernDesignSystem.spacing[8],
+  },
+  navButton: {
+    backgroundColor: ModernDesignSystem.colors.primary[500],
+    paddingHorizontal: ModernDesignSystem.spacing[16],
+    paddingVertical: ModernDesignSystem.spacing[8],
+    borderRadius: ModernDesignSystem.borderRadius.md,
+    ...ModernDesignSystem.shadows.sm,
+  },
+  navButtonText: {
+    fontSize: ModernDesignSystem.typography.fontSize.sm,
+    color: 'white',
+    fontWeight: '600',
+  },
+  apiTestButton: {
+    backgroundColor: ModernDesignSystem.colors.accent[500],
+    paddingHorizontal: ModernDesignSystem.spacing[16],
+    paddingVertical: ModernDesignSystem.spacing[8],
+    borderRadius: ModernDesignSystem.borderRadius.md,
+    ...ModernDesignSystem.shadows.sm,
+  },
+  apiTestButtonText: {
+    fontSize: ModernDesignSystem.typography.fontSize.sm,
+    color: 'white',
     fontWeight: '600',
   },
 });

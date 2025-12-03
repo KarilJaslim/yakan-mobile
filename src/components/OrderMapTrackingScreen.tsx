@@ -11,7 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
-import { trackingApi } from '../services/apiTypes';
+import api from '../services/api';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -90,7 +90,7 @@ const OrderMapTrackingScreen: React.FC<OrderMapTrackingScreenProps> = ({
     try {
       setLoading(true);
       const trackNum = trackingNumber || `YKAN-${new Date().getFullYear()}-${orderId.toString().padStart(5, '0')}`;
-      const response = await trackingApi.trackOrder(trackNum);
+      const response = await api.get(`/orders/track/${trackNum}`);
 
       if (response.data.success) {
         const data = response.data.data;
@@ -154,7 +154,7 @@ const OrderMapTrackingScreen: React.FC<OrderMapTrackingScreenProps> = ({
       data.current_coordinates,
       data.delivery_coordinates,
       ...(data.timeline?.map(t => t.coordinates).filter(Boolean) || []),
-    ];
+    ].filter(coord => coord !== undefined);
 
     setTimeout(() => {
       mapRef.current?.fitToCoordinates(coordinates, {

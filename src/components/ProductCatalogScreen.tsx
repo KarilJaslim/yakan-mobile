@@ -15,7 +15,8 @@ import {
   Image,
   AppState
 } from 'react-native';
-import { productApi, Product } from '../services/apiTypes';
+import { Product } from '../services/apiTypes';
+import api from '../services/api';
 import ModernDesignSystem from '../styles/ModernDesignSystem';
 import DesignSystem from '../styles/DesignSystem';
 import { normalizeProductsImages } from '../utils/imageUtils';
@@ -153,7 +154,7 @@ const ProductCatalogScreenInner: React.FC<ProductCatalogScreenProps> = ({
       }
       console.log('🔄 ProductCatalogScreen: Loading products...', silent ? '(silent refresh)' : '');
       
-      const response = await productApi.getProducts();
+      const response = await api.get('/products');
       console.log('📦 ProductCatalogScreen API Response:', response.data);
       console.log('📦 Response status:', response.status);
       console.log('📦 Response data type:', typeof response.data);
@@ -255,7 +256,7 @@ const ProductCatalogScreenInner: React.FC<ProductCatalogScreenProps> = ({
       setIsSearchMode(true);
       console.log('🔍 Searching for:', query);
       
-      const response = await productApi.searchProducts(query.trim());
+      const response = await api.get(`/products/search?q=${encodeURIComponent(query.trim())}`);
       console.log('📋 Search results:', response.data);
       
       if (response.data.success) {

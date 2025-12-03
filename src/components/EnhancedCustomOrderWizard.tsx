@@ -15,7 +15,8 @@ import {
 // Using expo-image-picker for Expo Go compatibility
 import * as ImagePicker from 'expo-image-picker';
 // import { launchImageLibrary } from 'react-native-image-picker'; // For production build
-import { productApi, Product, CustomOrder } from '../services/apiTypes';
+import { Product, CustomOrder } from '../services/apiTypes';
+import api from '../services/api';
 
 interface DesignPattern {
   id: string;

@@ -14,7 +14,7 @@ import {
   FlatList,
   Image,
 } from 'react-native';
-import { orderApi, Pattern } from '../services/apiTypes';
+import { Pattern } from '../services/apiTypes';
 import { LazyImage, OptimizedImageGrid, ImageMemoryManager } from '../utils/ImageCache';
 
 const { width: screenWidth } = Dimensions.get('window');
@@ -26,12 +26,12 @@ interface PatternCatalogScreenProps {
   onClose?: () => void;
 }
 
-const PatternCatalogScreen: React.FC<PatternCatalogScreenProps> = ({
+export function PatternCatalogScreen({
   onPatternSelect,
   selectedPatterns = [],
   allowMultiple = false,
   onClose,
-}) => {
+}: PatternCatalogScreenProps) {
   const [patterns, setPatterns] = useState<Pattern[]>([]);
   const [filteredPatterns, setFilteredPatterns] = useState<Pattern[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,13 +70,9 @@ const PatternCatalogScreen: React.FC<PatternCatalogScreenProps> = ({
   const loadPatterns = async () => {
     try {
       setLoading(true);
-      const response = await orderApi.getPatternCatalog();
-      if (response.data.success) {
-        setPatterns(response.data.data);
-      } else {
-        // Use mock patterns if API fails
-        setPatterns(getMockPatterns());
-      }
+      // Mock API call - replace with actual API when available
+      // const response = await orderApi.getPatternCatalog();
+      setPatterns(getMockPatterns());
     } catch (error) {
       console.error('Failed to load patterns:', error);
       setPatterns(getMockPatterns());
@@ -777,5 +773,3 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-
-export default PatternCatalogScreen;

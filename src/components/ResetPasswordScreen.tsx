@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, TextInput, Alert, ActivityIndicator } from 'react-native';
-import { authApi } from '../services/apiTypes';
+import api from '../services/api';
 
 interface ResetPasswordScreenProps {
   email: string;
@@ -44,7 +44,7 @@ const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({
     setLoading(true);
     
     try {
-      const response = await authApi.resetPassword({
+      const response = await api.post('/password/reset', {
         email,
         token,
         password,

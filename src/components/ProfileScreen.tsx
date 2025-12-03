@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, TextInput } from 'react-native';
-import { authApi } from '../services/apiTypes';
+import api from '../services/api';
 import { clearAuthToken } from '../services/api';
 
 interface ProfileScreenProps {
@@ -26,7 +26,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ user, onLogout, onNavigat
 
     try {
       setLoading(true);
-      const response = await authApi.updateProfile({ name, email });
+      const response = await api.put('/user/profile', { name, email });
       if (response.data.success) {
         Alert.alert('Success', 'Profile updated successfully');
         setEditMode(false);
@@ -56,7 +56,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ user, onLogout, onNavigat
 
     try {
       setLoading(true);
-      const response = await authApi.changePassword({
+      const response = await api.post('/user/change-password', {
         current_password: currentPassword,
         password: newPassword,
         password_confirmation: confirmPassword,
@@ -87,7 +87,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ user, onLogout, onNavigat
           onPress: async () => {
             try {
               setLoading(true);
-              await authApi.deleteAccount();
+              await api.delete('/user/account');
               Alert.alert('Success', 'Account deleted successfully');
               onLogout();
             } catch (error: any) {

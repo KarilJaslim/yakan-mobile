@@ -15,7 +15,8 @@ import {
   Platform,
   StatusBar
 } from 'react-native';
-import { productApi, cartApi, Product } from '../services/apiTypes';
+import { Product } from '../services/apiTypes';
+import api from '../services/api';
 import ReviewScreen from './ReviewScreen';
 import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 import { normalizeProductImages } from '../utils/imageUtils';
@@ -77,7 +78,7 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       setLoadingImages(new Set()); // Reset individual image loading states
       
       console.log('Loading product with ID:', productId);
-      const response = await productApi.getProduct(productId);
+      const response = await api.get(`/products/${productId}`);
       console.log('Product detail response:', response.data);
       
       if (response.data.success && response.data.data) {
@@ -102,7 +103,7 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       setAddingToCart(true);
       
       // Add all quantity at once instead of looping
-      await cartApi.addToCart(product.id, selectedQuantity);
+      await api.post('/cart/add', { product_id: product.id, quantity: selectedQuantity });
       
       Alert.alert('Success', `${selectedQuantity} item(s) added to cart!`);
       onAddToCart(product.id);
@@ -147,7 +148,7 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       setBuyingNow(true);
       
       // Add product to cart first
-      await cartApi.addToCart(product.id, selectedQuantity);
+      await api.post('/cart/add', { product_id: product.id, quantity: selectedQuantity });
       
       // Navigate directly to checkout without blocking alert
       console.log('Product added to cart, navigating to checkout');

@@ -77,18 +77,11 @@ class EnvironmentManager {
   }
 
   private getDevelopmentApiUrl(): string {
-    // Try multiple methods to detect the local API URL
+    // Always try environment variable first
     const envApiUrl = process.env.EXPO_PUBLIC_API_URL;
     if (envApiUrl) {
-      if (Platform.OS === 'web') {
-        console.log('Using API URL from environment:', envApiUrl);
-        return envApiUrl;
-      }
-      const pointsToLocalHost = envApiUrl.includes('localhost') || envApiUrl.includes('127.0.0.1');
-      if (!pointsToLocalHost) {
-        console.log('Using API URL from environment:', envApiUrl);
-        return envApiUrl;
-      }
+      console.log('Using API URL from environment:', envApiUrl);
+      return envApiUrl;
     }
 
     const hostUri = Constants.expoConfig?.hostUri;

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
-import { authApi } from '../services/apiTypes';
+import api from '../services/api';
 import { setAuthToken } from '../services/api';
 
 interface RegisterScreenProps {
@@ -35,14 +35,14 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegister, onSwitchToL
 
     setLoading(true);
     try {
-      const response = await authApi.register(
-        firstName, 
-        lastName, 
-        middleInitial, 
-        email, 
-        password, 
-        passwordConfirmation
-      );
+      const response = await api.post('/register', {
+        first_name: firstName,
+        last_name: lastName,
+        middle_initial: middleInitial,
+        email: email,
+        password: password,
+        password_confirmation: passwordConfirmation
+      });
       
       if (response.data.success) {
         const { user, token } = response.data.data;

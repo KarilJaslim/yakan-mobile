@@ -11,7 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import { Product } from '../services/apiTypes';
-import { productApi } from '../services/apiEndpoints';
+import api from '../services/api';
 import ModernDesignSystem from '../styles/ModernDesignSystem';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -38,7 +38,7 @@ const WishlistScreen: React.FC<WishlistScreenProps> = ({ onProductSelect, onBack
         const products = await Promise.all(
           ids.map(async (id) => {
             try {
-              const response = await productApi.getProduct(id);
+              const response = await api.get(`/products/${id}`);
               return response.data.data;
             } catch (error) {
               console.error(`Failed to load product ${id}:`, error);

@@ -1,19 +1,23 @@
-// Re-export all components to help with module resolution
+// Re-export all user-facing components
 export { default as LoginScreen } from './LoginScreenModern';
 export { default as RegisterScreen } from './RegisterScreen';
 export { default as ForgotPasswordScreen } from './ForgotPasswordScreen';
 export { default as ResetPasswordScreen } from './ResetPasswordScreen';
 export { default as ProductListScreen } from './ProductListScreenNew';
+export { default as ProductCatalogScreen } from './ProductCatalogScreen';
+export { default as ProductDetailScreen } from './ProductDetailScreen';
 export { default as CartScreen } from './CartScreen';
 export { default as CheckoutScreen } from './EnhancedCheckoutScreen';
 export { default as OrderScreen } from './OrderScreen';
+export { default as OrderTrackingScreen } from './OrderTrackingScreen';
 export { default as CustomOrderScreen } from './CustomOrderScreen';
 export { default as CustomOrderCreateScreen } from './CustomOrderCreateScreen';
-export { default as CustomOrderWizardScreen } from './EnhancedCustomOrderWizard';
-export { default as PatternCatalogScreen } from './PatternCatalogScreen';
+export { default as CustomOrderWizardScreen } from './SimpleCustomOrderWizard';
+export { PatternCatalogScreen } from './PatternCatalogScreen';
 export { default as ColorCustomizationScreen } from './ColorCustomizationScreen';
 export { default as CustomOrderDetailsScreen } from './CustomOrderDetailsScreen';
 export { default as CustomOrderPaymentScreen } from './CustomOrderPaymentScreen';
 export { default as ProfileScreen } from './ProfileScreen';
 export { default as TrackOrderScreen } from './TrackOrderScreen';
-export { default as ApiTestScreen } from './ApiTestScreen';
+export { default as ReviewScreen } from './ReviewScreen';
+export { default as WishlistScreen } from './WishlistScreen';

@@ -45,7 +45,7 @@ const NotificationComponent: React.FC<NotificationComponentProps> = ({
       setUnreadCount(prev => prev + 1);
     };
 
-    NotificationService.addNotificationListener(handleNewNotification);
+    NotificationService.getInstance().addNotificationListener(handleNewNotification);
 
     return () => {
       NotificationService.removeNotificationListener(handleNewNotification);
