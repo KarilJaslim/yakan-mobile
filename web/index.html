@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="msapplication-tap-highlight" content="no" />
+    <!-- Disable Grammarly and other extensions -->
+    <meta name="grammarly-sdk" content="false" />
+    <meta name="grammarly-client" content="false" />
+    <script>
+        // Disable Grammarly
+        if (typeof window !== 'undefined') {
+            window.addEventListener('load', function() {
+                // Disable Grammarly extension
+                const grammarlyDisabled = document.createElement('meta');
+                grammarlyDisabled.setAttribute('name', 'grammarly-disabled');
+                grammarlyDisabled.setAttribute('content', 'all');
+                document.head.appendChild(grammarlyDisabled);
+                
+                // Disable other extensions that might cause issues
+                const disableExtensions = () => {
+                    try {
+                        // Disable Grammarly
+                        if (window.Grammarly) {
+                            window.Grammarly.disable();
+                        }
+                        // Clear any extension intervals
+                        const maxIntervalId = setInterval(() => {}, 0);
+                        for (let i = 1; i < maxIntervalId; i++) {
+                            clearInterval(i);
+                        }
+                    } catch (e) {
+                        console.log('Extension disabled');
+                    }
+                };
+                
+                disableExtensions();
+                setTimeout(disableExtensions, 1000);
+                setTimeout(disableExtensions, 3000);
+            });
+        }
+    </script>
+    <title>Yakan Mobile</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden;
+            background-color: #f8f9fa;
+        }
+        #root {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        /* Disable Grammarly UI */
+        .grammarly-btn {
+            display: none !important;
+        }
+        .grammarly-popover {
+            display: none !important;
+        }
+        *[data-grammarly-shadow-text] {
+            display: none !important;
+        }
+        *[data-grammarly-part] {
+            pointer-events: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script>
+        // Prevent extension interference
+        Object.defineProperty(window, 'Grammarly', {
+            value: undefined,
+            writable: false
+        });
+        Object.defineProperty(window, 'grammarly', {
+            value: undefined,
+            writable: false
+        });
+    </script>
+</body>
+</html>

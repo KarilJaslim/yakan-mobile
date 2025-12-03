@@ -1,0 +1,567 @@
+// API Types and Interfaces
+
+export interface Product {
+  id: number;
+  name: string;
+  description: string | null;
+  price: number;
+  image?: string;
+  category?: string | { id: number; name: string; created_at: string; updated_at: string };
+  rating?: number;
+  created_at: string;
+  updated_at: string;
+  stock?: number;
+  sku?: string;
+  weight?: number;
+  dimensions?: {
+    length: number;
+    width: number;
+    height: number;
+  };
+  variants?: ProductVariant[];
+  reviews?: ProductReview[];
+  tags?: string[];
+  is_featured?: boolean;
+  is_active?: boolean;
+  discount_price?: number;
+  discount_percentage?: number;
+}
+
+export interface ProductVariant {
+  id: number;
+  product_id: number;
+  name: string;
+  price: number;
+  sku?: string;
+  stock?: number;
+  attributes: {
+    color?: string;
+    size?: string;
+    material?: string;
+    [key: string]: string | undefined;
+  };
+}
+
+export interface ProductReview {
+  id: number;
+  product_id: number;
+  user_name: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+  verified_purchase: boolean;
+}
+
+export interface Order {
+  id: number;
+  user_id: number;
+  status: string;
+  total_amount: number;
+  created_at: string;
+  updated_at: string;
+  orderItems: OrderItem[];
+}
+
+export interface OrderItem {
+  id: number;
+  order_id: number;
+  product_id: number;
+  quantity: number;
+  price: number;
+  product: Product;
+}
+
+export interface CustomOrder {
+  id: number;
+  user_id: number;
+  product_id?: number;
+  status: 'pending' | 'price_quoted' | 'approved' | 'rejected' | 'processing' | 'completed' | 'cancelled';
+  payment_status: 'pending' | 'paid' | 'failed' | 'refunded';
+  quantity: number;
+  specifications?: string;
+  design_upload?: string;
+  patterns?: Pattern[];
+  final_price?: number;
+  estimated_price?: number;
+  created_at: string;
+  updated_at: string;
+  product?: Product;
+  
+  // Contact Information
+  phone?: string;
+  email?: string;
+  delivery_address?: string;
+  
+  // Product Details
+  product_type?: string;
+  dimensions?: string;
+  preferred_colors?: string;
+  
+  // Color Customization
+  primary_color?: string;
+  secondary_color?: string;
+  accent_color?: string;
+  
+  // Budget & Timeline
+  budget_range?: string;
+  expected_date?: string;
+  
+  // Additional Details
+  additional_notes?: string;
+  
+  // Admin fields
+  admin_notes?: string;
+  approved_at?: string;
+  rejected_at?: string;
+  rejection_reason?: string;
+  price_quoted_at?: string;
+  user_notified_at?: string;
+  
+  // Payment fields
+  payment_method?: 'online_banking' | 'bank_deposit';
+  transaction_id?: string;
+  payment_receipt?: string;
+  payment_notes?: string;
+  transfer_date?: string;
+}
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Pattern {
+  id: string;
+  name: string;
+  description: string;
+  svg?: string;
+  image?: string;
+  colors?: string[];
+  category?: string;
+  difficulty?: 'easy' | 'medium' | 'hard';
+  estimated_time?: string;
+  price_multiplier?: number;
+}
+
+export interface CustomOrderRequest {
+  product_type?: string;
+  specifications?: string;
+  quantity: number;
+  budget_range?: string;
+  expected_date?: string;
+  primary_color?: string;
+  secondary_color?: string;
+  accent_color?: string;
+  dimensions?: string;
+  phone: string;
+  email: string;
+  delivery_address: string;
+  additional_notes?: string;
+  design_upload?: File;
+  patterns?: Pattern[];
+  product_ids?: number[];
+}
+
+export interface PricingEstimate {
+  estimated_price: number;
+  breakdown: {
+    base_price: number;
+    complexity_fee: number;
+    color_fee: number;
+    quantity_discount: number;
+    rush_fee?: number;
+  };
+  estimated_time: string;
+  factors: {
+    complexity: 'low' | 'medium' | 'high';
+    colors_count: number;
+    quantity: number;
+    timeline: 'normal' | 'rush';
+  };
+}
+
+export interface ColorPalette {
+  id: string;
+  name: string;
+  colors: string[];
+  description?: string;
+  theme: 'traditional' | 'modern' | 'vibrant' | 'pastel';
+}
+
+export interface AuthResponse {
+  success: boolean;
+  data: {
+    user: User;
+    token: string;
+  };
+  message?: string;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
+export interface CartItem {
+  id: number;
+  product_id: number;
+}
+
+// API Endpoints
+// Mock data for testing when Laravel server is not available
+const mockProducts = [
+  {
+    id: 1,
+    name: 'Sample Product 1',
+    description: 'This is a sample product description',
+    price: 29.99,
+    image: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgdmlld0JveD0iMCAwIDE1MCAxNTAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIiBmaWxsPSIjRjVGNUY1Ii8+Cjx0ZXh0IHg9Ijc1IiB5PSI4MCIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5Qcm9kdWN0IDE8L3RleHQ+Cjwvc3ZnPg==',
+    category: 'Electronics',
+    stock: 10
+  },
+  {
+    id: 2,
+    name: 'Sample Product 2',
+    description: 'Another sample product',
+    price: 19.99,
+    image: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgdmlld0JveD0iMCAwIDE1MCAxNTAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIiBmaWxsPSIjRTVFNUU1Ii8+Cjx0ZXh0IHg9Ijc1IiB5PSI4MCIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5Qcm9kdWN0IDI8L3RleHQ+Cjwvc3ZnPg==',
+    category: 'Clothing',
+    stock: 5
+  },
+  {
+    id: 3,
+    name: 'Sample Product 3',
+    description: 'Third sample product',
+    price: 39.99,
+    image: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgdmlld0JveD0iMCAwIDE1MCAxNTAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIiBmaWxsPSIjRUVFRUVFIi8+Cjx0ZXh0IHg9Ijc1IiB5PSI4MCIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjE0IiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5Qcm9kdWN0IDM8L3RleHQ+Cjwvc3ZnPg==',
+    category: 'Home',
+    stock: 15
+  }
+];
+    try {
+      console.log('🔄 productApi.getProducts() called');
+      console.log('🔄 Attempting to fetch from real API...');
+      const response = await api.get('/products');
+      console.log('✅ Real API response received:', response);
+      console.log('📊 Response status:', response.status);
+      console.log('📊 Response data:', JSON.stringify(response.data, null, 2));
+      console.log('📊 Response data.success:', response.data?.success);
+      console.log('📊 Response data.data type:', typeof response.data?.data);
+      console.log('📊 Response data.data:', response.data?.data);
+      
+      // Check if data.data exists and is an array
+      if (response.data?.data) {
+        if (Array.isArray(response.data.data)) {
+          console.log(`📦 Found ${response.data.data.length} products in data.data array`);
+        } else if (response.data.data.data && Array.isArray(response.data.data.data)) {
+          console.log(`📦 Found ${response.data.data.data.length} products in data.data.data (paginated)`);
+        }
+      }
+      
+      return response;
+    } catch (error: any) {
+      console.log('❌ Real API failed, error:', error);
+      console.log('❌ Error details:', error.response?.data || error.message);
+      console.log('❌ Error status:', error.response?.status);
+      throw error; // Re-throw error to let caller handle it
+    }
+  },
+getProduct: async (id: number) => {
+    try {
+      console.log('🔄 productApi.getProduct() called with ID:', id);
+      const response = await api.get(`/products/${id}`);
+      console.log('✅ Product API response:', response);
+      return response;
+    } catch (error: any) {
+      console.log('❌ Product API failed:', error);
+      console.log('❌ Error details:', error.response?.data || error.message);
+      throw error;
+    }
+  },
+  getProductsByCategory: (category: string) => api.get(`/products/category/${category}`),
+  searchProducts: async (query: string) => {
+    const attempts = [
+      { url: '/products/search', param: 'q' },
+      { url: '/products/search', param: 'query' },
+      { url: '/products', param: 'search' },
+      { url: '/products', param: 'q' },
+    ];
+
+    let lastError: any = null;
+
+    for (const attempt of attempts) {
+      try {
+        console.log(`Trying search endpoint: ${attempt.url} with param ${attempt.param}`);
+        const response = await api.get(attempt.url, { params: { [attempt.param]: query } });
+        console.log(`Success with search endpoint: ${attempt.url} (${attempt.param})`);
+        return response;
+      } catch (error: any) {
+        lastError = error;
+        const status = error.response?.status;
+        console.log(`Search failed for ${attempt.url} (${attempt.param}):`, status, error.response?.data?.message || error.message);
+        // If it's not a method not allowed or not found, re-throw the error
+        if (status !== 405 && status !== 404) {
+          throw error;
+        }
+        // Continue to next attempt
+        continue;
+      }
+    }
+
+    // If all attempts failed, throw the last error if present
+    if (lastError) throw lastError;
+    throw new Error('Search service is currently unavailable');
+  },
+  getFeaturedProducts: () => api.get('/products/featured'),
+  getProductReviews: (productId: number) => api.get(`/products/${productId}/reviews`),
+  addProductReview: (productId: number, review: { rating: number; comment: string }) => 
+    api.post(`/products/${productId}/reviews`, review),
+  getProductVariants: (productId: number) => api.get(`/products/${productId}/variants`),
+  getRelatedProducts: (productId: number) => api.get(`/products/${productId}/related`),
+  getCategories: () => api.get('/products/categories'),
+  getTags: () => api.get('/products/tags'),
+};
+
+export const authApi = {
+  login: async (email: string, password: string) => {
+    const endpoints = [
+      '/auth/login',
+      '/login',
+    ];
+
+    let lastError: any = null;
+    for (const endpoint of endpoints) {
+      try {
+        console.log(`Trying login endpoint: ${endpoint}`);
+        const response = await api.post<AuthResponse>(endpoint, { email, password });
+        console.log(`Success with login endpoint: ${endpoint}`);
+        return response;
+      } catch (error: any) {
+        lastError = error;
+        const status = error.response?.status;
+        console.log(`Login failed on ${endpoint}:`, status, error.response?.data?.message || error.message);
+        if (status !== 404 && status !== 405) {
+          throw error;
+        }
+        continue;
+      }
+    }
+    if (lastError) throw lastError;
+    throw new Error('Login service is currently unavailable');
+  },
+  register: (firstName: string, lastName: string, middleInitial: string, email: string, password: string, passwordConfirmation: string) => 
+    api.post<AuthResponse>('/auth/register', { 
+      first_name: firstName, 
+      last_name: lastName, 
+      middle_initial: middleInitial,
+      email, 
+      password, 
+      password_confirmation: passwordConfirmation 
+    }),
+  logout: () => api.post<AuthResponse>('/auth/logout'),
+  getUser: () => api.get<AuthResponse>('/auth/user'),
+  updateProfile: (data: { name: string; email: string }) => 
+    api.put<AuthResponse>('/auth/profile', data),
+  changePassword: (data: { current_password: string; password: string; password_confirmation: string }) => 
+    api.put<AuthResponse>('/auth/password', data),
+  deleteAccount: () => api.delete<AuthResponse>('/auth/account'),
+  forgotPassword: (email: string) => 
+    api.post<ApiResponse<any>>('/auth/forgot-password', { email }),
+  resetPassword: (data: { email: string; token: string; password: string; password_confirmation: string }) => 
+    api.post<ApiResponse<any>>('/auth/reset-password', data),
+  verifyEmail: (token: string) => 
+    api.post<ApiResponse<any>>('/auth/verify-email', { token }),
+};
+
+export const orderApi = {
+  getOrders: () => api.get<ApiResponse<Order[]>>('/orders'),
+  getOrder: (id: number) => api.get<ApiResponse<Order>>(`/orders/${id}`),
+  createOrder: (data: { 
+    items: Array<{ product_id: number; quantity: number; price: number }>;
+    shipping_info: {
+      address: string;
+      city: string;
+      postalCode: string;
+      phone: string;
+    };
+    payment_method: 'online' | 'bank';
+    subtotal: number;
+    shipping_fee: number;
+    total_amount: number;
+  }) => api.post<ApiResponse<Order>>('/orders', data),
+  
+  // Custom Orders - Enhanced
+  getCustomOrders: () => api.get<ApiResponse<CustomOrder[]>>('/custom-orders'),
+  getCustomOrder: (id: number) => api.get<ApiResponse<CustomOrder>>(`/custom-orders/${id}`),
+  createCustomOrder: (data: CustomOrderRequest) => 
+    api.post<ApiResponse<CustomOrder>>('/custom-orders', data),
+  updateCustomOrder: (id: number, data: Partial<CustomOrder>) => 
+    api.put<ApiResponse<CustomOrder>>(`/custom-orders/${id}`, data),
+  cancelCustomOrder: (id: number) => 
+    api.post<ApiResponse<CustomOrder>>(`/custom-orders/${id}/cancel`),
+  processCustomOrderPayment: (id: number, data: { payment_method: 'online_banking' | 'bank_deposit' }) => 
+    api.post<ApiResponse<CustomOrder>>(`/custom-orders/${id}/pay`, data),
+  getCustomOrderStatistics: () => 
+    api.get<ApiResponse<any>>('/custom-orders/statistics'),
+  
+  // Pattern Catalog
+  getPatternCatalog: () => 
+    api.get<ApiResponse<Pattern[]>>('/custom-orders/catalog'),
+  
+  // Pricing
+  getPricingEstimate: (data: Partial<CustomOrderRequest>) => 
+    api.post<ApiResponse<PricingEstimate>>('/custom-orders/pricing-estimate', data),
+  
+  // File Upload
+  uploadDesign: (file: File) => {
+    const formData = new FormData();
+    formData.append('design_upload', file);
+    return api.post<ApiResponse<{ url: string }>>('/custom-orders/upload-design', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
+  
+  // Products for custom orders
+  getProducts: () => api.get<ApiResponse<Product[]>>('/products'),
+  
+  // Create custom order
+  createCustomOrder: (data: Partial<CustomOrderRequest>) => 
+    api.post<ApiResponse<CustomOrder>>('/custom-orders', data),
+  
+  // Workflow methods
+  getOrderStatus: (orderId: number) => 
+    api.get<ApiResponse<CustomOrderStatus>>(`/custom-orders/${orderId}/status`),
+  acceptPrice: (orderId: number) => 
+    api.post<ApiResponse<CustomOrder>>(`/custom-orders/${orderId}/accept-price`),
+  rejectPrice: (orderId: number) => 
+    api.post<ApiResponse<CustomOrder>>(`/custom-orders/${orderId}/reject-price`),
+};
+
+export const cartApi = {
+  getCart: () => api.get<ApiResponse<CartItem[]>>('/cart'),
+  addToCart: async (productId: number, quantity: number = 1) => {
+    // Try multiple endpoint patterns for adding to cart
+    const endpoints = [
+      '/cart/add',
+      '/cart',
+      '/cart/items',
+    ];
+    
+    let lastError: any = null;
+    
+    for (const endpoint of endpoints) {
+      try {
+        console.log(`Trying addToCart endpoint: ${endpoint}`);
+        const response = await api.post<ApiResponse<CartItem>>(endpoint, { 
+          product_id: productId, 
+          quantity 
+        });
+        console.log(`Success with endpoint: ${endpoint}`);
+        return response;
+      } catch (error: any) {
+        lastError = error;
+        const status = error.response?.status;
+        console.log(`Failed with ${endpoint}:`, status, error.response?.data?.message);
+        
+        // If it's an authentication error, don't try other endpoints
+        if (status === 401) {
+          throw new Error('Please login to add items to cart');
+        }
+        
+        // If it's not a method not allowed or not found, re-throw the error
+        if (status !== 405 && status !== 404) {
+          throw error;
+        }
+        // Continue to next endpoint
+        continue;
+      }
+    }
+    
+    // If all endpoints failed, provide a more specific error message
+    if (lastError?.response?.status === 401) {
+      throw new Error('Please login to add items to cart');
+    } else if (lastError?.response?.data?.message) {
+      throw new Error(lastError.response.data.message);
+    } else {
+      throw new Error('Cart service is currently unavailable');
+    }
+  },
+  updateQuantity: (itemId: number, quantity: number) => 
+    api.put<ApiResponse<CartItem>>(`/cart/${itemId}`, { quantity }),
+  removeFromCart: (itemId: number) => 
+    api.delete<ApiResponse<any>>(`/cart/${itemId}`),
+  clearCart: () => api.delete<ApiResponse<any>>('/cart'),
+};
+
+// Custom Order Workflow Types
+export interface CustomOrderStatus {
+  order: CustomOrder;
+  status_description: string;
+  available_actions: string[];
+  workflow_stage: 'admin_review' | 'user_decision' | 'payment' | 'production' | 'completed' | 'other';
+}
+
+export interface CustomOrderQuoteRequest {
+  final_price: number;
+  admin_notes?: string;
+}
+
+export interface CustomOrderRejectRequest {
+  rejection_reason: string;
+}
+
+// Tracking Types
+export interface LocationCoordinate {
+  latitude: number;
+  longitude: number;
+}
+
+export interface TrackingTimelineEvent {
+  date: string;
+  time: string;
+  status: string;
+  location: string;
+  description: string;
+  coordinates?: LocationCoordinate;
+}
+
+export interface TrackingData {
+  id: number;
+  tracking_number: string;
+  status: string;
+  created_at: string;
+  estimated_delivery: string;
+  current_location?: string;
+  current_coordinates?: LocationCoordinate;
+  delivery_address?: string;
+  delivery_coordinates?: LocationCoordinate;
+  timeline: TrackingTimelineEvent[];
+}
+
+export const trackingApi = {
+  trackOrder: (trackingNumber: string) => 
+    api.get<ApiResponse<TrackingData>>(`/track/${trackingNumber}`),
+};
+
+// Review API endpoints
+export const reviewApi = {
+  getProductReviews: (productId: number) => 
+    api.get<ApiResponse<ProductReview[]>>(`/products/${productId}/reviews`),
+  submitReview: (productId: number, review: { rating: number; comment: string }) => 
+    api.post<ApiResponse<ProductReview>>(`/products/${productId}/reviews`, review),
+  updateReview: (reviewId: number, review: { rating: number; comment: string }) => 
+    api.put<ApiResponse<ProductReview>>(`/reviews/${reviewId}`, review),
+  deleteReview: (reviewId: number) => 
+    api.delete<ApiResponse<any>>(`/reviews/${reviewId}`),
+  getUserReviews: () => 
+    api.get<ApiResponse<ProductReview[]>>('/user/reviews'),
+  markReviewHelpful: (reviewId: number) => 
+    api.post<ApiResponse<any>>(`/reviews/${reviewId}/helpful`),
+};
