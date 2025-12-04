@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 try {
     // Test database connection
-    $pdo = new PDO('mysql:host=localhost;dbname=yakan_ecommerce', 'root', '');
+    $pdo = new PDO('mysql:host=localhost;dbname=yakan_db', 'root', '');
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     
     // Test products table

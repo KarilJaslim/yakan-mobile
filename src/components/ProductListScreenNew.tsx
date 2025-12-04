@@ -1,19 +1,23 @@
-// Modern Product List Screen Component with Advanced UI/UX
-import React, { useState, useEffect } from 'react';
+// Premium Product List Screen with Enhanced UI/UX
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, 
   Text, 
   FlatList, 
-  StyleSheet, 
-  ActivityIndicator, 
-  RefreshControl, 
   TouchableOpacity, 
+  StyleSheet, 
   Dimensions, 
-  Image, 
   ScrollView, 
   Alert,
   StatusBar,
-  Animated
+  Animated,
+  SafeAreaView,
+  Platform,
+  Easing,
+  TextInput,
+  Image,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { Product, CartItem as ApiCartItem } from '../services/apiTypes';
 import api from '../services/api';
@@ -22,6 +26,8 @@ import EnhancedCheckoutScreen from './EnhancedCheckoutScreen';
 import { useAuthErrorHandler } from '../hooks/useAuthErrorHandler';
 import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 import { normalizeProductsImages } from '../utils/imageUtils';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons, MaterialIcons, FontAwesome5, Feather } from '@expo/vector-icons';
 
 // Local interface for EnhancedCheckoutScreen compatibility
 interface CartItem {
@@ -41,18 +47,55 @@ const ProductListScreen: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<number | null>(null);
   const [showCheckout, setShowCheckout] = useState(false);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [sortBy, setSortBy] = useState<'name' | 'price' | 'rating'>('name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'featured' | 'sale'>('all');
+  const [categories, setCategories] = useState<string[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
+  const [wishlist, setWishlist] = useState<number[]>([]);
+  
   const { handleAuthError } = useAuthErrorHandler();
 
-  // Animation values
-  const [fadeAnim] = useState(new Animated.Value(0));
-  const [slideAnim] = useState(new Animated.Value(50));
+  // Animations
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
+  const scaleAnim = useRef(new Animated.Value(0.95)).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const headerHeight = useRef(180).current;
+  const buttonScale = useRef(new Animated.Value(1)).current;
+  const parallaxAnim = useRef(new Animated.Value(0)).current;
+
+  // Simple scroll handler that updates scrollY
+  const handleScroll = (event: any) => {
+    const y = event.nativeEvent?.contentOffset?.y ?? 0;
+    scrollY.setValue(y);
+  };
+
+  // Header animations
+  const headerOpacity = scrollY.interpolate({
+    inputRange: [0, headerHeight / 2, headerHeight],
+    outputRange: [1, 0.5, 0],
+    extrapolate: 'clamp'
+  });
+
+  const headerTranslateY = scrollY.interpolate({
+    inputRange: [0, headerHeight],
+    outputRange: [0, -100],
+    extrapolate: 'clamp'
+  });
+
+  const headerBackgroundOpacity = scrollY.interpolate({
+    inputRange: [0, 50, 100],
+    outputRange: [0, 0.3, 1],
+    extrapolate: 'clamp'
+  });
 
   // Convert ApiCartItem to local CartItem interface
   const mapApiCartItemToCartItem = (apiItem: ApiCartItem): CartItem => {
-    // Find the product from the products list
     const product = products.find(p => p.id === apiItem.product_id);
     if (!product) {
-      // Return a default cart item if product not found
       return {
         id: apiItem.id,
         product: {
@@ -71,7 +114,7 @@ const ProductListScreen: React.FC = () => {
     return {
       id: apiItem.id,
       product: product,
-      quantity: 1, // Default quantity since ApiCartItem doesn't have it
+      quantity: 1,
       price: product.price
     };
   };
@@ -96,15 +139,8 @@ const ProductListScreen: React.FC = () => {
     return cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   };
 
-  // Redirect to login screen
   useEffect(() => {
-    console.log('🔄 Redirecting to login...');
-    if (typeof window !== 'undefined' && window.location) {
-      window.location.hash = 'login';
-    }
-  }, []);
-
-  useEffect(() => {
+    console.log('🔄 Starting product list...');
     fetchProducts();
     animateEntrance();
     
@@ -123,79 +159,77 @@ const ProductListScreen: React.FC = () => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 600,
-        useNativeDriver: false,
+        duration: 800,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
+        duration: 600,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 1,
         duration: 400,
-        useNativeDriver: false,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
       }),
     ]).start();
   };
 
   const { width: screenWidth, height: screenHeight } = screenDimensions;
-  const isSmallScreen = screenWidth < 360;
-  const isMediumScreen = screenWidth >= 360 && screenWidth < 480;
-  const isLargeScreen = screenWidth >= 480;
+  const isTablet = screenWidth >= 768;
+  const numColumns = isTablet ? 3 : 2;
+  const cardWidth = (screenWidth - 40) / numColumns - 10;
+
+  const extractCategories = () => {
+    if (!Array.isArray(products)) { 
+      setCategories(['All']); 
+      return; 
+    }
+    const uniqueCategories = Array.from(new Set(products.map(p =>
+      typeof p.category === 'string' ? p.category :
+      (typeof p.category === 'object' && p.category && 'name' in p.category) ? p.category.name :
+      'General'
+    ))).sort();
+    setCategories(['All', ...uniqueCategories]);
+  };
 
   const fetchProducts = async () => {
     try {
       setLoading(true);
-      console.log('🔄 Starting fetchProducts...');
+      console.log('🔄 Fetching products...');
       
       const response = await api.get('/products');
-      console.log('🔍 Full API Response:', response); // Debug log
-      console.log('🔍 Response data:', response.data); // Debug log
-      console.log('🔍 Response data success:', response.data?.success); // Debug log
-      console.log('🔍 Response data products:', response.data?.data); // Debug log
-      console.log('🔍 Response type:', typeof response); // Debug log
-      console.log('🔍 Response keys:', Object.keys(response)); // Debug log
+      console.log('🔍 API Response:', response.data);
       
-      // Handle different response structures
       let productsData = [];
       
       if (response.data?.success && response.data?.data) {
-        // Standard API response: { success: true, data: [...] }
         productsData = response.data.data;
-        console.log('✅ Using standard API response structure');
       } else if (response.data && Array.isArray(response.data)) {
-        // Direct array response: [...]
         productsData = response.data;
-        console.log('✅ Using direct array response structure');
       } else if (response.data && typeof response.data === 'object') {
-        // Try to find products in different common structures
         if (response.data.products && Array.isArray(response.data.products)) {
           productsData = response.data.products;
-          console.log('✅ Using response.data.products structure');
         } else if (response.data.items && Array.isArray(response.data.items)) {
           productsData = response.data.items;
-          console.log('✅ Using response.data.items structure');
         } else if (response.data.data && Array.isArray(response.data.data)) {
           productsData = response.data.data;
-          console.log('✅ Using response.data.data structure (no success field)');
-        } else {
-          console.log('❌ No recognizable product data structure found');
-          console.log('❌ Available keys:', Object.keys(response.data));
-          console.log('❌ Response data type:', typeof response.data);
-          console.log('❌ Is response.data an array?', Array.isArray(response.data));
         }
       }
       
-      console.log('✅ Final products data:', productsData); // Debug log
-      console.log('📦 Products array:', productsData);
-      console.log('📦 Products count:', productsData.length);
-      console.log('📦 First product:', productsData[0]);
+      console.log('✅ Loaded products:', productsData.length);
       
       const normalizedProducts = normalizeProductsImages(productsData) as Product[];
       setProducts(normalizedProducts);
+      extractCategories();
+      
     } catch (error: any) {
-      console.error('❌ FETCH ERROR:', error);
-      console.error('❌ Error message:', error.message);
-      console.error('❌ Error response:', error.response);
-      console.error('❌ Error status:', error.response?.status);
+      console.error('❌ Fetch error:', error);
       handleAuthError(error);
-      setProducts([]); // Set empty array on error
+      setProducts([]);
     } finally {
       setLoading(false);
     }
@@ -210,16 +244,44 @@ const ProductListScreen: React.FC = () => {
     try {
       setAddingToCart(prev => ({ ...prev, [productId]: true }));
       
+      // Button animation
+      Animated.sequence([
+        Animated.timing(buttonScale, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(buttonScale, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      
       const response = await api.post('/cart/add', { product_id: productId, quantity: 1 });
       
       if (response.data.success) {
-        // You could show a success message or update UI here
-        console.log('Product added to cart successfully');
+        Alert.alert(
+          '🎉 Added to Cart',
+          'Product added to cart successfully!',
+          [
+            { text: 'Continue Shopping', style: 'default' },
+            { 
+              text: 'View Cart', 
+              onPress: () => {
+                if (typeof window !== 'undefined' && window.location) {
+                  window.location.hash = 'cart';
+                }
+              },
+              style: 'cancel'
+            }
+          ]
+        );
       } else {
-        console.error('Failed to add to cart: Server response not successful');
+        Alert.alert('Error', 'Failed to add product to cart');
       }
     } catch (error: any) {
-      console.error('Failed to add to cart:', error.message);
+      console.error('Failed to add to cart:', error);
       Alert.alert('Error', error.message || 'Failed to add product to cart');
     } finally {
       setAddingToCart(prev => ({ ...prev, [productId]: false }));
@@ -229,24 +291,22 @@ const ProductListScreen: React.FC = () => {
   const handleBuyNow = async (productId: number) => {
     try {
       setBuyingNow(prev => ({ ...prev, [productId]: true }));
-      console.log('🔄 Starting buy now for product:', productId);
+      console.log('🔄 Buy now for product:', productId);
       
       const response = await api.post('/cart/add', { product_id: productId, quantity: 1 });
       console.log('🛒 Add to cart response:', response);
       
       if (response.data?.success) {
-        // Load cart items and navigate to checkout screen
         await loadCartItems();
-        console.log('✅ Product added for buy now successfully, navigating to checkout');
+        console.log('✅ Product added, navigating to checkout');
         setSelectedProduct(productId);
         setShowCheckout(true);
       } else {
-        console.error('❌ Failed to buy now: Server response not successful');
-        Alert.alert('Error', 'Failed to add product to cart. Please try again.');
+        Alert.alert('Error', 'Failed to add product to cart');
       }
     } catch (error: any) {
-      console.error('❌ Failed to buy now:', error.message);
-      Alert.alert('Error', 'Failed to add product to cart. Please try again.');
+      console.error('❌ Buy now error:', error);
+      Alert.alert('Error', 'Failed to add product to cart');
     } finally {
       setBuyingNow(prev => ({ ...prev, [productId]: false }));
     }
@@ -266,187 +326,460 @@ const ProductListScreen: React.FC = () => {
 
   const handleCheckoutSuccess = (orderId: number) => {
     setShowCheckout(false);
-    // You could navigate to order details or success screen here
-    console.log('Order created:', orderId);
-  };
-
-  const renderStars = (rating: number = 4.0) => {
-    return (
-      <View style={styles.ratingContainer}>
-        <View style={styles.stars}>
-          {[1, 2, 3, 4, 5].map((star) => (
-            <Text 
-              key={star} 
-              style={[
-                styles.star, 
-                star <= Math.floor(rating) ? styles.starFilled : styles.starEmpty
-              ]}
-            >
-              {star <= Math.floor(rating) ? '★' : '☆'}
-            </Text>
-          ))}
-        </View>
-        <Text style={styles.ratingText}>({typeof rating === 'number' ? rating.toFixed(1) : '4.0'})</Text>
-      </View>
+    Alert.alert(
+      '🎉 Order Successful!',
+      `Order #${orderId} has been placed successfully.`,
+      [{ text: 'Continue Shopping', style: 'default' }]
     );
   };
 
-  const renderProduct = ({ item }: { item: Product }) => {
-    return (
-      <TouchableOpacity 
-        style={styles.productCard}
-        onPress={() => handleProductPress(item.id)}
-        activeOpacity={0.8}
-      >
-        {/* Product Image */}
-        <View style={styles.imageContainer}>
-          {item.image ? (
-            <Image source={{ uri: item.image }} style={styles.productImage} />
-          ) : (
-            <View style={styles.noImageContainer}>
-              <Text style={styles.noImageIcon}>📦</Text>
-              <Text style={styles.noImageText}>No Image</Text>
-            </View>
-          )}
-          {/* Quick View Badge */}
-          <View style={styles.quickViewBadge}>
-            <Text style={styles.quickViewIcon}>👁️</Text>
-          </View>
-        </View>
+  const toggleWishlist = (productId: number) => {
+    setWishlist(prev => 
+      prev.includes(productId) 
+        ? prev.filter(id => id !== productId)
+        : [...prev, productId]
+    );
+  };
 
-        {/* Product Info */}
-        <View style={styles.productInfo}>
-          <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
-          <Text style={styles.productSubtitle}>Premium Quality</Text>
-          
-          {/* Price and Rating */}
-          <View style={styles.priceRatingRow}>
-            <View style={styles.priceContainer}>
-              <Text style={styles.price}>
+  const toggleSort = (field: 'name' | 'price' | 'rating') => {
+    if (sortBy === field) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else { 
+      setSortBy(field); 
+      setSortOrder('asc'); 
+    }
+  };
+
+  const filteredProducts = () => {
+    let filtered = [...products];
+    
+    // Category filter
+    if (selectedCategory !== 'All') {
+      filtered = filtered.filter(p => 
+        p.category === selectedCategory || 
+        (typeof p.category === 'object' && p.category && 'name' in p.category && p.category.name === selectedCategory)
+      );
+    }
+    
+    // Search filter
+    if (searchQuery.trim()) {
+      filtered = filtered.filter(p => 
+        p.name.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    
+    // Sorting
+    filtered.sort((a, b) => {
+      let comparison = 0;
+      if (sortBy === 'name') {
+        comparison = a.name.localeCompare(b.name);
+      } else if (sortBy === 'price') {
+        comparison = (a.price || 0) - (b.price || 0);
+      } else {
+        comparison = (a.rating || 0) - (b.rating || 0);
+      }
+      return sortOrder === 'asc' ? comparison : -comparison;
+    });
+    
+    return filtered;
+  };
+
+  const renderProduct = ({ item, index }: { item: Product; index: number }) => {
+    const isInWishlist = wishlist.includes(item.id);
+    const isAdding = addingToCart[item.id];
+    const isBuying = buyingNow[item.id];
+    
+    return (
+      <Animated.View
+        style={{
+          opacity: fadeAnim,
+          transform: [
+            { translateY: slideAnim },
+            { scale: scaleAnim }
+          ]
+        }}
+      >
+        <TouchableOpacity 
+          style={[styles.productCard, { width: cardWidth }]}
+          onPress={() => handleProductPress(item.id)}
+          activeOpacity={0.9}
+        >
+          <LinearGradient
+            colors={['#ffffff', '#f8fafc']}
+            style={styles.productGradient}
+          >
+            {/* Product Image */}
+            <View style={styles.imageContainer}>
+              {item.image ? (
+                <Image source={{ uri: item.image }} style={styles.productImage} />
+              ) : (
+                <LinearGradient
+                  colors={['#f1f5f9', '#e2e8f0']}
+                  style={styles.noImageGradient}
+                >
+                  <Ionicons name="cube-outline" size={40} color="#94a3b8" />
+                  <Text style={styles.noImageText}>Product Image</Text>
+                </LinearGradient>
+              )}
+              
+              {/* Wishlist Button */}
+              <TouchableOpacity 
+                style={styles.wishlistButton}
+                onPress={() => toggleWishlist(item.id)}
+                activeOpacity={0.8}
+              >
+                <LinearGradient
+                  colors={isInWishlist ? ['#ff4757', '#ff6b81'] : ['rgba(255,255,255,0.9)', 'rgba(255,255,255,0.7)']}
+                  style={styles.wishlistGradient}
+                >
+                  <Ionicons 
+                    name={isInWishlist ? "heart" : "heart-outline"} 
+                    size={20} 
+                    color={isInWishlist ? "white" : "#475569"} 
+                  />
+                </LinearGradient>
+              </TouchableOpacity>
+              
+              {/* Category Badge */}
+              <View style={styles.categoryBadge}>
+                <Text style={styles.categoryText}>
+                  {typeof item.category === 'string' ? item.category : 
+                   (typeof item.category === 'object' && item.category && 'name' in item.category) ? 
+                   (item.category as any).name : 'General'}
+                </Text>
+              </View>
+            </View>
+
+            {/* Product Info */}
+            <View style={styles.productInfo}>
+              <Text style={styles.productName} numberOfLines={2}>
+                {item.name}
+              </Text>
+              
+              {/* Rating */}
+              <View style={styles.ratingContainer}>
+                <View style={styles.stars}>
+                  <Ionicons name="star" size={12} color="#FFD700" />
+                  <Ionicons name="star" size={12} color="#FFD700" />
+                  <Ionicons name="star" size={12} color="#FFD700" />
+                  <Ionicons name="star" size={12} color="#FFD700" />
+                  <Ionicons name="star-half" size={12} color="#FFD700" />
+                </View>
+                <Text style={styles.ratingText}>4.5</Text>
+              </View>
+              
+              {/* Price */}
+              <Text style={styles.productPrice}>
                 ₱{typeof item.price === 'number' ? item.price.toFixed(2) : 
                   typeof item.price === 'string' ? parseFloat(item.price).toFixed(2) : '0.00'}
               </Text>
-              <Text style={styles.stockStatus}>In Stock</Text>
+              
+              {/* Stock Status */}
+              <View style={styles.stockContainer}>
+                <View style={[styles.stockDot, item.stock && item.stock > 0 ? styles.inStock : styles.outOfStock]} />
+                <Text style={styles.stockText}>
+                  {item.stock && item.stock > 0 ? 'In Stock' : 'Out of Stock'}
+                </Text>
+              </View>
+              
+              {/* Action Buttons */}
+              <View style={styles.buttonRow}>
+                <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
+                  <TouchableOpacity 
+                    style={[
+                      styles.addToCartButton,
+                      isAdding && styles.buttonDisabled
+                    ]}
+                    onPress={() => handleAddToCart(item.id)}
+                    disabled={isAdding}
+                    activeOpacity={0.8}
+                  >
+                    {isAdding ? (
+                      <ActivityIndicator size="small" color="white" />
+                    ) : (
+                      <View style={styles.buttonContent}>
+                        <Ionicons name="cart-outline" size={16} color="white" />
+                        <Text style={styles.buttonText}>Add to Cart</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                </Animated.View>
+                
+                <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
+                  <TouchableOpacity 
+                    style={[
+                      styles.buyNowButton,
+                      (isBuying || !item.stock || item.stock <= 0) && styles.buttonDisabled
+                    ]}
+                    onPress={() => handleBuyNow(item.id)}
+                    disabled={isBuying || !item.stock || item.stock <= 0}
+                    activeOpacity={0.8}
+                  >
+                    {isBuying ? (
+                      <ActivityIndicator size="small" color="white" />
+                    ) : (
+                      <View style={styles.buttonContent}>
+                        <Ionicons name="flash-outline" size={16} color="white" />
+                        <Text style={styles.buttonText}>Buy Now</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                </Animated.View>
+              </View>
             </View>
-            {renderStars()}
-          </View>
-
-          {/* Action Buttons */}
-          <View style={styles.buttonRow}>
-            <TouchableOpacity 
-              style={[
-                styles.addToCartButton,
-                addingToCart[item.id] && styles.buttonDisabled
-              ]}
-              onPress={() => handleAddToCart(item.id)}
-              disabled={addingToCart[item.id]}
-              activeOpacity={0.8}
-            >
-              {addingToCart[item.id] ? (
-                <ActivityIndicator size="small" color="#e74c3c" />
-              ) : (
-                <>
-                  <Text style={styles.addToCartIcon}>🛒</Text>
-                  <Text style={styles.addToCartText}>Add to Cart</Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={[
-                styles.buyNowButton,
-                buyingNow[item.id] && styles.buttonDisabled
-              ]}
-              onPress={() => handleBuyNow(item.id)}
-              disabled={buyingNow[item.id]}
-              activeOpacity={0.8}
-            >
-              {buyingNow[item.id] ? (
-                <ActivityIndicator size="small" color="white" />
-              ) : (
-                <>
-                  <Text style={styles.buyNowIcon}>⚡</Text>
-                  <Text style={styles.buyNowText}>Buy Now</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      </TouchableOpacity>
+          </LinearGradient>
+        </TouchableOpacity>
+      </Animated.View>
     );
   };
 
   const renderHeader = () => {
     return (
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
-          <Text style={styles.headerTitle}>Products</Text>
-          <Text style={styles.headerSubtitle}>Discover our amazing collection of quality products</Text>
-        </View>
-        <View style={styles.headerButtons}>
-          <TouchableOpacity 
-            style={styles.navButton}
-            onPress={() => {
-              // Navigate to login screen
-              if (typeof window !== 'undefined' && window.location) {
-                window.location.hash = 'login';
-              }
-            }}
-          >
-            <Text style={styles.navButtonText}>🔐 Login</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.navButton}
-            onPress={() => {
-              // Navigate to register screen
-              if (typeof window !== 'undefined' && window.location) {
-                window.location.hash = 'register';
-              }
-            }}
-          >
-            <Text style={styles.navButtonText}>📝 Register</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.navButton}
-            onPress={() => {
-              // Navigate to cart screen
-              if (typeof window !== 'undefined' && window.location) {
-                window.location.hash = 'cart';
-              }
-            }}
-          >
-            <Text style={styles.navButtonText}>🛒 Cart</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.navButton}
-            onPress={() => {
-              // Navigate to dashboard screen
-              if (typeof window !== 'undefined' && window.location) {
-                window.location.hash = 'dashboard';
-              }
-            }}
-          >
-            <Text style={styles.navButtonText}>📊 Dashboard</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.apiTestButton}
-            onPress={() => {
-              // Navigate to API test screen or show API test results
-              console.log('API Test - Current products:', products.length);
-              console.log('API URL:', 'http://127.0.0.1:8000/api/v1');
-              Alert.alert(
-                'API Test Info',
-                `Products loaded: ${products.length}\nAPI URL: http://127.0.0.1:8000/api/v1\n\nCheck console logs for detailed API response.`,
-                [{ text: 'OK' }]
-              );
-            }}
-          >
-            <Text style={styles.apiTestButtonText}>🔍 Test</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <Animated.View 
+        style={[
+          styles.header,
+          {
+            opacity: headerOpacity,
+            transform: [{ translateY: headerTranslateY }]
+          }
+        ]}
+      >
+        <LinearGradient
+          colors={[ModernDesignSystem.colors.primary[500], ModernDesignSystem.colors.primary[600]]}
+          style={styles.headerGradient}
+        >
+          <View style={styles.headerContent}>
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.headerTitle}>Yakan Crafts</Text>
+              <Text style={styles.headerSubtitle}>Premium Handcrafted Products</Text>
+            </View>
+            
+            <View style={styles.headerStats}>
+              <View style={styles.statItem}>
+                <Ionicons name="cube-outline" size={20} color="white" />
+                <Text style={styles.statNumber}>{products.length}</Text>
+                <Text style={styles.statLabel}>Products</Text>
+              </View>
+            </View>
+          </View>
+        </LinearGradient>
+      </Animated.View>
     );
   };
+
+  const renderSearchBar = () => (
+    <Animated.View 
+      style={[
+        styles.searchContainer,
+        {
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }]
+        }
+      ]}
+    >
+      <View style={styles.searchBlur}>
+        <View style={styles.searchInputContainer}>
+          <Ionicons name="search" size={20} color={ModernDesignSystem.colors.neutral[500]} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search products..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholderTextColor={ModernDesignSystem.colors.neutral[500]}
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={20} color={ModernDesignSystem.colors.neutral[400]} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    </Animated.View>
+  );
+
+  const renderCategories = () => (
+    <Animated.View 
+      style={[
+        styles.categoriesContainer,
+        {
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }]
+        }
+      ]}
+    >
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoriesScroll}
+      >
+        {categories.map((category) => (
+          <TouchableOpacity
+            key={category}
+            style={[
+              styles.categoryChip,
+              selectedCategory === category && styles.categoryChipActive
+            ]}
+            onPress={() => setSelectedCategory(category)}
+            activeOpacity={0.7}
+          >
+            <Text style={[
+              styles.categoryText,
+              selectedCategory === category && styles.categoryTextActive
+            ]}>
+              {category}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </Animated.View>
+  );
+
+  const renderSortOptions = () => (
+    <Animated.View 
+      style={[
+        styles.sortContainer,
+        {
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }]
+        }
+      ]}
+    >
+      <View style={styles.sortRow}>
+        <Text style={styles.sortLabel}>Sort by:</Text>
+        <View style={styles.sortButtons}>
+          {(['name', 'price', 'rating'] as const).map((field) => (
+            <TouchableOpacity
+              key={field}
+              style={[
+                styles.sortButton,
+                sortBy === field && styles.sortButtonActive
+              ]}
+              onPress={() => toggleSort(field)}
+              activeOpacity={0.7}
+            >
+              <Ionicons 
+                name={
+                  field === 'name' ? 'text-outline' :
+                  field === 'price' ? 'pricetag-outline' :
+                  'star-outline'
+                }
+                size={16}
+                color={sortBy === field ? 'white' : ModernDesignSystem.colors.neutral[600]}
+              />
+              <Text style={[
+                styles.sortButtonText,
+                sortBy === field && styles.sortButtonTextActive
+              ]}>
+                {field.charAt(0).toUpperCase() + field.slice(1)}
+              </Text>
+              {sortBy === field && (
+                <Ionicons 
+                  name={sortOrder === 'asc' ? 'arrow-up' : 'arrow-down'} 
+                  size={12} 
+                  color="white" 
+                />
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+    </Animated.View>
+  );
+
+  const renderFilterTabs = () => (
+    <Animated.View 
+      style={[
+        styles.filterTabsContainer,
+        {
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }]
+        }
+      ]}
+    >
+      <View style={styles.filterTabs}>
+        {(['all', 'featured', 'sale'] as const).map((filter) => (
+          <TouchableOpacity
+            key={filter}
+            style={[
+              styles.filterTab,
+              activeFilter === filter && styles.filterTabActive
+            ]}
+            onPress={() => setActiveFilter(filter)}
+            activeOpacity={0.7}
+          >
+            <Ionicons 
+              name={
+                filter === 'all' ? 'apps-outline' :
+                filter === 'featured' ? 'star-outline' :
+                'pricetag-outline'
+              }
+              size={18}
+              color={activeFilter === filter ? 'white' : ModernDesignSystem.colors.neutral[600]}
+            />
+            <Text style={[
+              styles.filterTabText,
+              activeFilter === filter && styles.filterTabTextActive
+            ]}>
+              {filter.charAt(0).toUpperCase() + filter.slice(1)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </Animated.View>
+  );
+
+  const renderNavigationButtons = () => (
+    <View style={styles.navigationButtons}>
+      {[
+        { icon: 'home-outline', label: 'Home', screen: 'home' },
+        { icon: 'person-outline', label: 'Login', screen: 'login' },
+        { icon: 'create-outline', label: 'Register', screen: 'register' },
+        { icon: 'cart-outline', label: 'Cart', screen: 'cart' },
+        { icon: 'grid-outline', label: 'Dashboard', screen: 'dashboard' },
+      ].map((nav) => (
+        <TouchableOpacity
+          key={nav.screen}
+          style={styles.navButton}
+          onPress={() => {
+            if (typeof window !== 'undefined' && window.location) {
+              window.location.hash = nav.screen;
+            }
+          }}
+          activeOpacity={0.7}
+        >
+          <Ionicons name={nav.icon as any} size={20} color={ModernDesignSystem.colors.primary[600]} />
+          <Text style={styles.navButtonText}>{nav.label}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
+  const renderEmptyState = () => (
+    <View style={styles.emptyState}>
+      <LinearGradient
+        colors={['#f8fafc', '#ffffff']}
+        style={styles.emptyStateGradient}
+      >
+        <Ionicons name="search-outline" size={60} color={ModernDesignSystem.colors.neutral[400]} />
+        <Text style={styles.emptyStateTitle}>
+          {searchQuery ? 'No Products Found' : 'No Products Available'}
+        </Text>
+        <Text style={styles.emptyStateText}>
+          {searchQuery 
+            ? `No products found for "${searchQuery}". Try a different search.`
+            : 'Check back soon for new products.'}
+        </Text>
+        <TouchableOpacity 
+          style={styles.refreshButton}
+          onPress={fetchProducts}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="refresh-outline" size={20} color="white" />
+          <Text style={styles.refreshButtonText}>Refresh Products</Text>
+        </TouchableOpacity>
+      </LinearGradient>
+    </View>
+  );
 
   // Show product detail screen
   if (selectedProduct && !showCheckout) {
@@ -475,389 +808,665 @@ const ProductListScreen: React.FC = () => {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#e74c3c" />
-        <Text style={styles.loadingText}>Loading products...</Text>
-      </View>
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <LinearGradient
+          colors={['#ffffff', '#f8fafc']}
+          style={styles.loadingContainer}
+        >
+          <ActivityIndicator size="large" color={ModernDesignSystem.colors.primary[500]} />
+          <Text style={styles.loadingText}>Loading Products</Text>
+          <Text style={styles.loadingSubtext}>Discovering premium Yakan crafts</Text>
+        </LinearGradient>
+      </SafeAreaView>
     );
   }
 
+  const productsToRender = filteredProducts();
+
   return (
-    <View style={ModernStyles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={ModernDesignSystem.colors.neutral[50]} />
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor={ModernDesignSystem.colors.primary[500]} />
       
-      {/* Modern Redirect Container */}
-      <Animated.View style={[
-        styles.redirectContainer,
-        {
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }]
-        }
-      ]}>
-        <View style={styles.redirectIcon}>
-          <Text style={styles.redirectIconText}>🔄</Text>
+      {/* Animated Header */}
+      <Animated.View 
+        style={[
+          styles.stickyHeader,
+          {
+            opacity: headerBackgroundOpacity,
+            transform: [{ translateY: headerTranslateY }]
+          }
+        ]}
+      >
+        <View style={styles.stickyHeaderBlur}>
+          <View style={styles.stickyHeaderContent}>
+            <Text style={styles.stickyHeaderTitle} numberOfLines={1}>
+              {searchQuery ? `Search: ${searchQuery}` : 'Yakan Crafts'}
+            </Text>
+            <View style={styles.stickyHeaderActions}>
+              <Text style={styles.productCount}>{productsToRender.length} products</Text>
+            </View>
+          </View>
         </View>
-        <ActivityIndicator size="large" color={ModernDesignSystem.colors.primary[500]} />
-        <Text style={styles.redirectText}>Redirecting to login...</Text>
-        <Text style={styles.redirectSubtext}>
-          Please wait while we redirect you to the login screen
-        </Text>
       </Animated.View>
-    </View>
+      
+      <ScrollView 
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={ModernDesignSystem.colors.primary[500]}
+            colors={[ModernDesignSystem.colors.primary[500]]}
+            progressBackgroundColor="#ffffff"
+          />
+        }
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
+      >
+        {renderHeader()}
+        <View style={styles.content}>
+          {renderSearchBar()}
+          {renderCategories()}
+          {renderSortOptions()}
+          {renderFilterTabs()}
+          {renderNavigationButtons()}
+          
+          <View style={styles.resultsHeader}>
+            <Text style={styles.resultsCount}>
+              {searchQuery 
+                ? `${productsToRender.length} result${productsToRender.length !== 1 ? 's' : ''} for "${searchQuery}"`
+                : `${productsToRender.length} product${productsToRender.length !== 1 ? 's' : ''} available`}
+            </Text>
+            {selectedCategory !== 'All' && (
+              <View style={styles.activeFilterBadge}>
+                <Text style={styles.activeFilterText}>{selectedCategory}</Text>
+                <TouchableOpacity onPress={() => setSelectedCategory('All')}>
+                  <Ionicons name="close" size={14} color="white" />
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+          
+          {productsToRender.length === 0 ? (
+            renderEmptyState()
+          ) : (
+            <FlatList
+              data={productsToRender}
+              renderItem={renderProduct}
+              keyExtractor={item => item.id.toString()}
+              scrollEnabled={false}
+              numColumns={numColumns}
+              contentContainerStyle={styles.productsGrid}
+              columnWrapperStyle={styles.productsRow}
+            />
+          )}
+        </View>
+      </ScrollView>
+      
+      {/* Floating Buttons */}
+      <TouchableOpacity 
+        style={styles.floatingCartButton}
+        onPress={() => {
+          if (typeof window !== 'undefined' && window.location) {
+            window.location.hash = 'cart';
+          }
+        }}
+        activeOpacity={0.8}
+      >
+        <LinearGradient
+          colors={[ModernDesignSystem.colors.primary[500], ModernDesignSystem.colors.primary[600]]}
+          style={styles.floatingButtonGradient}
+        >
+          <Ionicons name="cart" size={24} color="white" />
+          <View style={styles.cartBadge}>
+            <Text style={styles.cartBadgeText}>3</Text>
+          </View>
+        </LinearGradient>
+      </TouchableOpacity>
+      
+      <TouchableOpacity 
+        style={styles.floatingRefreshButton}
+        onPress={fetchProducts}
+        activeOpacity={0.8}
+      >
+        <LinearGradient
+          colors={['#ffffff', '#f8fafc']}
+          style={styles.floatingRefreshGradient}
+        >
+          <Ionicons name="refresh" size={20} color={ModernDesignSystem.colors.neutral[700]} />
+        </LinearGradient>
+      </TouchableOpacity>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  // Redirect container styles
-  redirectContainer: {
+  container: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: ModernDesignSystem.spacing[32],
+    backgroundColor: '#ffffff',
   },
-  redirectIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: ModernDesignSystem.borderRadius.full,
-    backgroundColor: ModernDesignSystem.colors.primary[50],
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: ModernDesignSystem.spacing[24],
-  },
-  redirectIconText: {
-    fontSize: 32,
-  },
-  redirectText: {
-    fontSize: ModernDesignSystem.typography.fontSize.xl,
-    fontWeight: '700',
-    color: ModernDesignSystem.colors.neutral[900],
-    marginTop: ModernDesignSystem.spacing[16],
-    textAlign: 'center',
-  },
-  redirectSubtext: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[600],
-    textAlign: 'center',
-    marginTop: ModernDesignSystem.spacing[8],
-    lineHeight: ModernDesignSystem.typography.lineHeight.relaxed,
-  },
-
-  // Loading styles
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[600],
-    marginTop: ModernDesignSystem.spacing[16],
-    fontFamily: ModernDesignSystem.typography.fontFamily.sans,
-  },
-
-  // ScrollView styles
   scrollView: {
     flex: 1,
   },
-  scrollContent: {
-    paddingBottom: ModernDesignSystem.spacing[20],
+  content: {
+    paddingBottom: 120,
   },
-
-  // Header styles
   header: {
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-    paddingHorizontal: ModernDesignSystem.spacing[20],
-    paddingVertical: ModernDesignSystem.spacing[16],
-    borderBottomWidth: 1,
-    borderBottomColor: ModernDesignSystem.colors.neutral[200],
-    ...ModernDesignSystem.shadows.sm,
+    height: 180,
+    paddingTop: Platform.OS === 'ios' ? 50 : 30,
+  },
+  headerGradient: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    justifyContent: 'center',
   },
   headerContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  headerTextContainer: {
+    flex: 1,
+  },
   headerTitle: {
-    fontSize: ModernDesignSystem.typography.fontSize['2xl'],
-    fontWeight: '700',
-    color: ModernDesignSystem.colors.neutral[900],
+    fontSize: 32,
+    fontWeight: '800',
+    color: 'white',
+    letterSpacing: -0.5,
+    marginBottom: 4,
   },
   headerSubtitle: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[600],
-    marginTop: ModernDesignSystem.spacing[4],
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontWeight: '500',
   },
-
-  // Product grid styles
-  productGrid: {
-    padding: ModernDesignSystem.spacing[16],
+  headerStats: {
+    alignItems: 'flex-end',
   },
-  productRow: {
+  statItem: {
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: 'white',
+    marginTop: 4,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontWeight: '600',
+  },
+  stickyHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 100,
+    height: 80,
+    paddingTop: Platform.OS === 'ios' ? 50 : 30,
+  },
+  stickyHeaderBlur: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  stickyHeaderContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: ModernDesignSystem.spacing[16],
+    alignItems: 'center',
+    paddingHorizontal: 20,
   },
-  productCard: {
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-    borderRadius: ModernDesignSystem.borderRadius.xl,
-    borderWidth: 1,
-    borderColor: ModernDesignSystem.colors.neutral[200],
-    ...ModernDesignSystem.shadows.md,
+  stickyHeaderTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1e293b',
+    flex: 1,
+  },
+  stickyHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  productCount: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  searchContainer: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  searchBlur: {
+    borderRadius: 16,
     overflow: 'hidden',
   },
-  productImageContainer: {
+  searchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 16,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#1e293b',
+  },
+  categoriesContainer: {
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+  },
+  categoriesScroll: {
+    paddingRight: 20,
+  },
+  categoryChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 20,
+    marginRight: 8,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  categoryChipActive: {
+    backgroundColor: ModernDesignSystem.colors.primary[500],
+    borderColor: ModernDesignSystem.colors.primary[500],
+  },
+  categoryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  categoryTextActive: {
+    color: 'white',
+  },
+  sortContainer: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  sortRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sortLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1e293b',
+  },
+  sortButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sortButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
+    gap: 6,
+  },
+  sortButtonActive: {
+    backgroundColor: ModernDesignSystem.colors.primary[500],
+  },
+  sortButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  sortButtonTextActive: {
+    color: 'white',
+  },
+  filterTabsContainer: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  filterTabs: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
+    padding: 4,
+  },
+  filterTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 8,
+    gap: 6,
+  },
+  filterTabActive: {
+    backgroundColor: ModernDesignSystem.colors.primary[500],
+  },
+  filterTabText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  filterTabTextActive: {
+    color: 'white',
+  },
+  navigationButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  navButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
+    gap: 6,
+  },
+  navButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: ModernDesignSystem.colors.primary[600],
+  },
+  resultsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  resultsCount: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1e293b',
+  },
+  activeFilterBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: ModernDesignSystem.colors.primary[500],
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 6,
+  },
+  activeFilterText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  productsGrid: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  productsRow: {
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  productCard: {
+    borderRadius: 20,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  productGradient: {
+    flex: 1,
+  },
+  imageContainer: {
+    height: 150,
+    backgroundColor: '#f8fafc',
     position: 'relative',
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
   },
   productImage: {
     width: '100%',
-    height: 150,
+    height: '100%',
     resizeMode: 'cover',
   },
-  productImagePlaceholder: {
-    width: '100%',
-    height: 150,
+  noImageGradient: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
   },
-  productImagePlaceholderText: {
-    fontSize: 32,
-    opacity: 0.5,
+  noImageText: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginTop: 8,
+  },
+  wishlistButton: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  wishlistGradient: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  categoryBadge: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
   productInfo: {
-    padding: ModernDesignSystem.spacing[12],
+    padding: 16,
+    gap: 8,
   },
   productName: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    fontWeight: '600',
-    color: ModernDesignSystem.colors.neutral[900],
-    marginBottom: ModernDesignSystem.spacing[4],
-    lineHeight: ModernDesignSystem.typography.lineHeight.tight,
-  },
-  productPrice: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
+    fontSize: 16,
     fontWeight: '700',
-    color: ModernDesignSystem.colors.primary[500],
-    marginBottom: ModernDesignSystem.spacing[8],
+    color: '#1e293b',
+    lineHeight: 22,
+    height: 44,
   },
   ratingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: ModernDesignSystem.spacing[12],
+    gap: 4,
   },
   stars: {
     flexDirection: 'row',
-    marginRight: ModernDesignSystem.spacing[4],
-  },
-  star: {
-    fontSize: 12,
-    marginRight: 1,
-  },
-  starFilled: {
-    color: ModernDesignSystem.colors.accent[500],
-  },
-  starEmpty: {
-    color: ModernDesignSystem.colors.neutral[300],
+    gap: 1,
   },
   ratingText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[600],
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
   },
-
-  // Button styles
-  buttonContainer: {
+  productPrice: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: ModernDesignSystem.colors.primary[600],
+  },
+  stockContainer: {
     flexDirection: 'row',
-    gap: ModernDesignSystem.spacing[8],
+    alignItems: 'center',
+    gap: 6,
+  },
+  stockDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  inStock: {
+    backgroundColor: '#10b981',
+  },
+  outOfStock: {
+    backgroundColor: '#ef4444',
+  },
+  stockText: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
   },
   addToCartButton: {
     flex: 1,
     backgroundColor: ModernDesignSystem.colors.primary[500],
-    paddingVertical: ModernDesignSystem.spacing[8],
-    paddingHorizontal: ModernDesignSystem.spacing[12],
-    borderRadius: ModernDesignSystem.borderRadius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...ModernDesignSystem.shadows.sm,
+    paddingVertical: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   buyNowButton: {
     flex: 1,
-    backgroundColor: ModernDesignSystem.colors.accent[500],
-    paddingVertical: ModernDesignSystem.spacing[8],
-    paddingHorizontal: ModernDesignSystem.spacing[12],
-    borderRadius: ModernDesignSystem.borderRadius.md,
-    justifyContent: 'center',
+    backgroundColor: '#059669',
+    paddingVertical: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonContent: {
+    flexDirection: 'row',
     alignItems: 'center',
-    ...ModernDesignSystem.shadows.sm,
+    justifyContent: 'center',
+    gap: 6,
   },
   buttonText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: 'white',
+    fontSize: 12,
     fontWeight: '600',
+    color: 'white',
   },
-  loadingButton: {
-    opacity: 0.7,
+  emptyState: {
+    marginHorizontal: 20,
+    marginTop: 40,
   },
-
-  // Empty state styles
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  emptyStateGradient: {
+    padding: 40,
+    borderRadius: 24,
     alignItems: 'center',
-    padding: ModernDesignSystem.spacing[32],
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  emptyIcon: {
-    width: 120,
-    height: 120,
-    borderRadius: ModernDesignSystem.borderRadius.full,
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: ModernDesignSystem.spacing[24],
-  },
-  emptyIconText: {
-    fontSize: 48,
-    opacity: 0.5,
-  },
-  emptyTitle: {
-    fontSize: ModernDesignSystem.typography.fontSize.xl,
+  emptyStateTitle: {
+    fontSize: 20,
     fontWeight: '700',
-    color: ModernDesignSystem.colors.neutral[900],
-    marginBottom: ModernDesignSystem.spacing[8],
-    textAlign: 'center',
+    color: '#1e293b',
+    marginTop: 16,
+    marginBottom: 8,
   },
-  emptyDescription: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[600],
+  emptyStateText: {
+    fontSize: 14,
+    color: '#64748b',
     textAlign: 'center',
-    lineHeight: ModernDesignSystem.typography.lineHeight.relaxed,
-    marginBottom: ModernDesignSystem.spacing[24],
+    lineHeight: 20,
+    marginBottom: 24,
   },
   refreshButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: ModernDesignSystem.colors.primary[500],
-    paddingHorizontal: ModernDesignSystem.spacing[24],
-    paddingVertical: ModernDesignSystem.spacing[12],
-    borderRadius: ModernDesignSystem.borderRadius.xl,
-    ...ModernDesignSystem.shadows.md,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+    shadowColor: ModernDesignSystem.colors.primary[500],
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
   refreshButtonText: {
     color: 'white',
-    fontSize: ModernDesignSystem.typography.fontSize.base,
     fontWeight: '600',
+    fontSize: 15,
   },
-
-  // Additional missing styles
-  imageContainer: {
-    position: 'relative',
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-  },
-  noImageContainer: {
-    width: '100%',
-    height: 150,
+  loadingContainer: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
+    padding: 20,
   },
-  noImageIcon: {
-    fontSize: 32,
-    opacity: 0.5,
+  loadingText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1e293b',
+    marginTop: 16,
   },
-  noImageText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[500],
-    marginTop: ModernDesignSystem.spacing[4],
+  loadingSubtext: {
+    fontSize: 14,
+    color: '#64748b',
+    marginTop: 4,
+    textAlign: 'center',
   },
-  quickViewBadge: {
+  floatingCartButton: {
     position: 'absolute',
-    top: ModernDesignSystem.spacing[8],
-    right: ModernDesignSystem.spacing[8],
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    borderRadius: ModernDesignSystem.borderRadius.full,
-    padding: ModernDesignSystem.spacing[4],
+    bottom: 20,
+    right: 20,
+    zIndex: 100,
   },
-  quickViewIcon: {
-    fontSize: 16,
-    color: 'white',
-  },
-  productSubtitle: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[600],
-    marginBottom: ModernDesignSystem.spacing[8],
-  },
-  priceRatingRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  floatingButtonGradient: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: ModernDesignSystem.spacing[8],
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+    position: 'relative',
   },
-  priceContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+  cartBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#ff4757',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'white',
   },
-  price: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    fontWeight: '700',
-    color: ModernDesignSystem.colors.primary[500],
-  },
-  stockStatus: {
-    fontSize: ModernDesignSystem.typography.fontSize.xs,
-    color: ModernDesignSystem.colors.neutral[600],
-    fontStyle: 'italic',
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: ModernDesignSystem.spacing[8],
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  addToCartIcon: {
-    fontSize: 16,
+  cartBadgeText: {
     color: 'white',
-    marginRight: ModernDesignSystem.spacing[4],
+    fontSize: 12,
+    fontWeight: '800',
   },
-  addToCartText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: 'white',
-    fontWeight: '600',
+  floatingRefreshButton: {
+    position: 'absolute',
+    bottom: 90,
+    right: 20,
+    zIndex: 100,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  buyNowIcon: {
-    fontSize: 16,
-    color: 'white',
-    marginRight: ModernDesignSystem.spacing[4],
-  },
-  buyNowText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: 'white',
-    fontWeight: '600',
-  },
-  headerButtons: {
-    flexDirection: 'row',
-    gap: ModernDesignSystem.spacing[8],
-  },
-  navButton: {
-    backgroundColor: ModernDesignSystem.colors.primary[500],
-    paddingHorizontal: ModernDesignSystem.spacing[16],
-    paddingVertical: ModernDesignSystem.spacing[8],
-    borderRadius: ModernDesignSystem.borderRadius.md,
-    ...ModernDesignSystem.shadows.sm,
-  },
-  navButtonText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: 'white',
-    fontWeight: '600',
-  },
-  apiTestButton: {
-    backgroundColor: ModernDesignSystem.colors.accent[500],
-    paddingHorizontal: ModernDesignSystem.spacing[16],
-    paddingVertical: ModernDesignSystem.spacing[8],
-    borderRadius: ModernDesignSystem.borderRadius.md,
-    ...ModernDesignSystem.shadows.sm,
-  },
-  apiTestButtonText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: 'white',
-    fontWeight: '600',
+  floatingRefreshGradient: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 

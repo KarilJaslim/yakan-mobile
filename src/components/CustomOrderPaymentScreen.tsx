@@ -282,6 +282,131 @@ const CustomOrderPaymentScreen: React.FC<CustomOrderPaymentScreenProps> = ({
     );
   };
 
+  const renderPaymentInstructions = () => {
+    const amount = typeof order?.final_price === 'number' 
+      ? order.final_price.toFixed(2) 
+      : typeof order?.final_price === 'string' 
+        ? parseFloat(order.final_price).toFixed(2) 
+        : '0.00';
+
+    switch (selectedPayment) {
+      case 'gcash':
+        return (
+          <View>
+            <Text style={styles.instructionsText}>
+              1. Open your GCash app
+              {'\n'}2. Select "Send Money"
+              {'\n'}3. Enter GCash number: {bankDetails.gcashNumber}
+              {'\n'}4. Enter amount: ₱{amount}
+              {'\n'}5. Use Order ID: {order?.id} as reference
+              {'\n'}6. Complete the payment
+            </Text>
+            <TouchableOpacity 
+              style={styles.launchAppButton}
+              onPress={() => launchPaymentApp('gcash')}
+            >
+              <Text style={styles.launchAppButtonText}>Open GCash</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      
+      case 'maya':
+        return (
+          <View>
+            <Text style={styles.instructionsText}>
+              1. Open your Maya app
+              {'\n'}2. Select "Send Money"
+              {'\n'}3. Enter Maya number: {bankDetails.mayaNumber}
+              {'\n'}4. Enter amount: ₱{amount}
+              {'\n'}5. Use Order ID: {order?.id} as reference
+              {'\n'}6. Complete the payment
+            </Text>
+            <TouchableOpacity 
+              style={styles.launchAppButton}
+              onPress={() => launchPaymentApp('maya')}
+            >
+              <Text style={styles.launchAppButtonText}>Open Maya</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      
+      case 'bank_deposit':
+        return (
+          <View>
+            <Text style={styles.instructionsText}>
+              1. Visit any bank branch or use online banking
+              {'\n'}2. Deposit ₱{amount} to:
+              {'\n'}   Account Name: {bankDetails.accountName}
+              {'\n'}   Account Number: {bankDetails.accountNumber}
+              {'\n'}   Bank: {bankDetails.bankName}
+              {'\n'}3. Use Order ID: {order?.id} as reference
+              {'\n'}4. Upload receipt for verification
+            </Text>
+            <View style={styles.referenceInput}>
+              <Text style={styles.referenceLabel}>Transaction Reference *</Text>
+              <TextInput
+                style={styles.referenceField}
+                placeholder="Enter transaction reference number"
+                value={transactionReference}
+                onChangeText={setTransactionReference}
+              />
+            </View>
+          </View>
+        );
+      
+      case 'credit_card':
+        return (
+          <View>
+            <Text style={styles.instructionsText}>
+              1. Click "Process Payment" below
+              {'\n'}2. Enter your credit card details
+              {'\n'}3. Verify with OTP if required
+              {'\n'}4. Payment will be processed instantly
+              {'\n'}5. You'll receive confirmation via email
+            </Text>
+            <Text style={styles.feeNotice}>Processing fee: 3%</Text>
+          </View>
+        );
+      
+      case 'paypal':
+        return (
+          <View>
+            <Text style={styles.instructionsText}>
+              1. Click "Process Payment" below
+              {'\n'}2. You'll be redirected to PayPal
+              {'\n'}3. Login to your PayPal account
+              {'\n'}4. Confirm the payment
+              {'\n'}5. Return to app for confirmation
+            </Text>
+            <Text style={styles.feeNotice}>Processing fee: 4% + ₱15</Text>
+            <TouchableOpacity 
+              style={styles.launchAppButton}
+              onPress={() => launchPaymentApp('paypal')}
+            >
+              <Text style={styles.launchAppButtonText}>Open PayPal</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      
+      case 'cash_on_delivery':
+        return (
+          <View>
+            <Text style={styles.instructionsText}>
+              1. Your order will be processed for delivery
+              {'\n'}2. Pay the exact amount upon delivery: ₱{amount}
+              {'\n'}3. Prepare the payment before delivery arrives
+              {'\n'}4. Delivery personnel will provide official receipt
+              {'\n'}5. No additional processing fees
+            </Text>
+            <Text style={styles.codNotice}>Please ensure someone is available to receive and pay for the order.</Text>
+          </View>
+        );
+      
+      default:
+        return <Text style={styles.instructionsText}>Select a payment method to see instructions.</Text>;
+    }
+  };
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -465,131 +590,6 @@ const CustomOrderPaymentScreen: React.FC<CustomOrderPaymentScreenProps> = ({
       </Modal>
     </View>
   );
-
-  const renderPaymentInstructions = () => {
-    const amount = typeof order?.final_price === 'number' 
-      ? order.final_price.toFixed(2) 
-      : typeof order?.final_price === 'string' 
-        ? parseFloat(order.final_price).toFixed(2) 
-        : '0.00';
-
-    switch (selectedPayment) {
-      case 'gcash':
-        return (
-          <View>
-            <Text style={styles.instructionsText}>
-              1. Open your GCash app
-              {'\n'}2. Select "Send Money"
-              {'\n'}3. Enter GCash number: {bankDetails.gcashNumber}
-              {'\n'}4. Enter amount: ₱{amount}
-              {'\n'}5. Use Order ID: {order?.id} as reference
-              {'\n'}6. Complete the payment
-            </Text>
-            <TouchableOpacity 
-              style={styles.launchAppButton}
-              onPress={() => launchPaymentApp('gcash')}
-            >
-              <Text style={styles.launchAppButtonText}>Open GCash</Text>
-            </TouchableOpacity>
-          </View>
-        );
-      
-      case 'maya':
-        return (
-          <View>
-            <Text style={styles.instructionsText}>
-              1. Open your Maya app
-              {'\n'}2. Select "Send Money"
-              {'\n'}3. Enter Maya number: {bankDetails.mayaNumber}
-              {'\n'}4. Enter amount: ₱{amount}
-              {'\n'}5. Use Order ID: {order?.id} as reference
-              {'\n'}6. Complete the payment
-            </Text>
-            <TouchableOpacity 
-              style={styles.launchAppButton}
-              onPress={() => launchPaymentApp('maya')}
-            >
-              <Text style={styles.launchAppButtonText}>Open Maya</Text>
-            </TouchableOpacity>
-          </View>
-        );
-      
-      case 'bank_deposit':
-        return (
-          <View>
-            <Text style={styles.instructionsText}>
-              1. Visit any bank branch or use online banking
-              {'\n'}2. Deposit ₱{amount} to:
-              {'\n'}   Account Name: {bankDetails.accountName}
-              {'\n'}   Account Number: {bankDetails.accountNumber}
-              {'\n'}   Bank: {bankDetails.bankName}
-              {'\n'}3. Use Order ID: {order?.id} as reference
-              {'\n'}4. Upload receipt for verification
-            </Text>
-            <View style={styles.referenceInput}>
-              <Text style={styles.referenceLabel}>Transaction Reference *</Text>
-              <TextInput
-                style={styles.referenceField}
-                placeholder="Enter transaction reference number"
-                value={transactionReference}
-                onChangeText={setTransactionReference}
-              />
-            </View>
-          </View>
-        );
-      
-      case 'credit_card':
-        return (
-          <View>
-            <Text style={styles.instructionsText}>
-              1. Click "Process Payment" below
-              {'\n'}2. Enter your credit card details
-              {'\n'}3. Verify with OTP if required
-              {'\n'}4. Payment will be processed instantly
-              {'\n'}5. You'll receive confirmation via email
-            </Text>
-            <Text style={styles.feeNotice}>Processing fee: 3%</Text>
-          </View>
-        );
-      
-      case 'paypal':
-        return (
-          <View>
-            <Text style={styles.instructionsText}>
-              1. Click "Process Payment" below
-              {'\n'}2. You'll be redirected to PayPal
-              {'\n'}3. Login to your PayPal account
-              {'\n'}4. Confirm the payment
-              {'\n'}5. Return to app for confirmation
-            </Text>
-            <Text style={styles.feeNotice}>Processing fee: 4% + ₱15</Text>
-            <TouchableOpacity 
-              style={styles.launchAppButton}
-              onPress={() => launchPaymentApp('paypal')}
-            >
-              <Text style={styles.launchAppButtonText}>Open PayPal</Text>
-            </TouchableOpacity>
-          </View>
-        );
-      
-      case 'cash_on_delivery':
-        return (
-          <View>
-            <Text style={styles.instructionsText}>
-              1. Your order will be processed for delivery
-              {'\n'}2. Pay the exact amount upon delivery: ₱{amount}
-              {'\n'}3. Prepare the payment before delivery arrives
-              {'\n'}4. Delivery personnel will provide official receipt
-              {'\n'}5. No additional processing fees
-            </Text>
-            <Text style={styles.codNotice}>Please ensure someone is available to receive and pay for the order.</Text>
-          </View>
-        );
-      
-      default:
-        return <Text style={styles.instructionsText}>Select a payment method to see instructions.</Text>;
-    }
-  };
 };
 
 const styles = StyleSheet.create({

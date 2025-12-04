@@ -86,6 +86,10 @@ export const customOrdersApi = {
     api.post(`/custom-orders/${orderId}/upload`, image),
   processCustomOrderPayment: (orderId: number, paymentData: any) =>
     api.post(`/custom-orders/${orderId}/payment`, paymentData),
+  // User decision flow
+  acceptPrice: (id: number) => api.post(`/custom-orders/${id}/accept-price`),
+  rejectPrice: (id: number) => api.post(`/custom-orders/${id}/reject-price`),
+  cancel: (id: number) => api.post(`/custom-orders/${id}/cancel`),
 };
 
 // ==========================

@@ -21,7 +21,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import QRCode from 'react-native-qrcode-svg';
 import { Product } from '../services/apiTypes';
 import api from '../services/api';
-import { cartApi } from '../services/apiEndpoints';
+import { cartApi, ordersApi } from '../services/apiEndpoints';
 import PaymentService, { PaymentMethod, SavedPaymentMethod, PaymentRequest } from '../services/PaymentService';
 import SandboxPaymentScreen from './SandboxPaymentScreen';
 import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
@@ -84,7 +84,8 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
       console.log('Cart response:', response.data);
       
       if (response.data && response.data.success && response.data.data) {
-        const items = response.data.data.map((item: any) => ({
+        const rawItems = Array.isArray(response.data.data) ? response.data.data : [];
+        const items = rawItems.map((item: any) => ({
           id: item.id,
           product: item.product,
           quantity: item.quantity,
@@ -291,6 +292,50 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
     return true;
   };
 
+  const createOrderInDatabase = async () => {
+    try {
+      const orderData = {
+        items: cartItems.map(item => ({
+          product_id: item.product.id,
+          quantity: item.quantity,
+          price: item.price
+        })),
+        shipping_info: {
+          address: billingAddress.line1,
+          city: billingAddress.city,
+          postal_code: billingAddress.postalCode,
+          country: billingAddress.country || 'Philippines'
+        },
+        customer_info: {
+          name: customerInfo.name,
+          email: customerInfo.email,
+          phone: customerInfo.phone
+        },
+        payment_info: {
+          method: selectedPaymentMethod?.name,
+          payment_id: paymentResponse?.paymentId,
+          status: paymentResponse?.status,
+          amount: calculateTotal()
+        },
+        total_amount: calculateTotal(),
+        status: 'pending'
+      };
+
+      console.log('Creating order with data:', orderData);
+      const response = await ordersApi.createOrder(orderData);
+      
+      if (response.data.success) {
+        console.log('Order created successfully:', response.data.data);
+        return response.data.data;
+      } else {
+        throw new Error(response.data.message || 'Failed to create order');
+      }
+    } catch (error: any) {
+      console.error('Order creation failed:', error);
+      throw error;
+    }
+  };
+
   const handleCheckout = async () => {
     if (!validateForm()) return;
 
@@ -298,40 +343,62 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
       setProcessingPayment(true);
       await saveCustomerInfo();
 
-      const paymentRequest: PaymentRequest = {
-        amount: calculateSubtotal(),
-        currency: 'PHP',
-        orderId: Date.now(), // In real app, this would come from your backend
-        paymentMethodId: selectedPaymentMethod!.id,
-        customerInfo,
-        billingAddress: useSavedAddress ? undefined : billingAddress,
-        metadata: {
-          cartItems: cartItems.map(item => ({
-            productId: item.product.id,
-            quantity: item.quantity,
-            price: item.price
-          })),
-          savePaymentMethod
-        }
+      // Step 1: Create order in backend
+      const orderData = {
+        items: cartItems.map(item => ({
+          product_id: item.product.id,
+          quantity: item.quantity,
+          price: item.price
+        })),
+        shipping_info: {
+          address: billingAddress.line1,
+          city: billingAddress.city,
+          postal_code: billingAddress.postalCode,
+          country: billingAddress.country || 'Philippines'
+        },
+        customer_info: {
+          name: customerInfo.name,
+          email: customerInfo.email,
+          phone: customerInfo.phone
+        },
+        payment_method: selectedPaymentMethod?.name || 'gcash',
+        total_amount: calculateTotal(),
+        status: 'pending'
       };
 
-      const response = await paymentService.processPayment(paymentRequest);
-      setPaymentResponse(response);
-
-      if (response.success) {
-        if (response.status === 'completed' || response.status === 'pending') {
-          // For successful payments
-          setShowPaymentModal(true);
-        } else if (response.redirectUrl || response.qrCode || response.bankDetails) {
-          // For payments requiring additional steps
-          setShowPaymentModal(true);
-        }
-      } else {
-        Alert.alert('Payment Failed', response.message);
+      console.log('Creating order with data:', orderData);
+      const orderResponse = await ordersApi.createOrder(orderData);
+      
+      if (!orderResponse.data.success) {
+        throw new Error(orderResponse.data.message || 'Failed to create order');
       }
+
+      const createdOrder = orderResponse.data.data;
+      console.log('Order created successfully:', createdOrder);
+
+      // Step 2: Process payment via backend
+      const paymentData = {
+        order_id: createdOrder.id,
+        payment_method: selectedPaymentMethod?.name || 'gcash',
+        amount: calculateTotal(),
+        currency: 'PHP',
+        customer_info: customerInfo,
+        billing_address: billingAddress
+      };
+
+      const paymentResponse = await api.post('/payments/process', paymentData);
+      console.log('Payment initiated:', paymentResponse.data);
+
+      if (paymentResponse.data.success) {
+        setPaymentResponse(paymentResponse.data);
+        setShowPaymentModal(true);
+      } else {
+        throw new Error(paymentResponse.data.message || 'Payment initiation failed');
+      }
+
     } catch (error: any) {
       console.error('Checkout failed:', error);
-      Alert.alert('Error', 'Checkout failed. Please try again.');
+      Alert.alert('Error', error.message || 'Checkout failed. Please try again.');
     } finally {
       setProcessingPayment(false);
     }
@@ -495,13 +562,22 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
             style={styles.verifyButton}
             onPress={async () => {
               if (paymentResponse?.paymentId) {
-                const verification = await paymentService.verifyPayment(paymentResponse.paymentId);
-                if (verification.success && verification.status === 'completed') {
-                  Alert.alert('Success', 'Payment completed successfully!');
-                  setShowPaymentModal(false);
-                  onSuccess(paymentResponse.orderId || Date.now());
-                } else {
-                  Alert.alert('Payment Pending', 'Your payment is still being processed.');
+                try {
+                  // Verify payment via backend
+                  const verification = await api.get(`/payments/status/${paymentResponse.paymentId}`);
+                  if (verification.data.success && verification.data.data.status === 'completed') {
+                    Alert.alert('Success', 'Payment completed successfully!');
+                    setShowPaymentModal(false);
+                    onSuccess(paymentResponse.orderId || Date.now());
+                    if (onNavigateToOrders) {
+                      onNavigateToOrders();
+                    }
+                  } else {
+                    Alert.alert('Payment Pending', 'Your payment is still being processed.');
+                  }
+                } catch (error) {
+                  console.error('Payment verification failed:', error);
+                  Alert.alert('Error', 'Payment verification failed. Please contact support.');
                 }
               }
             }}
@@ -511,9 +587,15 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
           
           <TouchableOpacity
             style={styles.cancelButton}
-            onPress={() => setShowPaymentModal(false)}
+            onPress={() => {
+              setShowPaymentModal(false);
+              // Navigate to orders so user can see their pending order
+              if (onNavigateToOrders) {
+                onNavigateToOrders();
+              }
+            }}
           >
-            <Text style={styles.cancelButtonText}>Close</Text>
+            <Text style={styles.cancelButtonText}>View Orders</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -536,9 +618,24 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
         orderId={currentOrderId}
         totalAmount={totalAmount}
         onBack={() => setShowSandboxPayment(false)}
-        onSuccess={() => {
-          setShowSandboxPayment(false);
-          onSuccess(currentOrderId);
+        onSuccess={async () => {
+          try {
+            const createdOrder = await createOrderInDatabase();
+            setShowSandboxPayment(false);
+            // Notify parent with the real order ID if available
+            const newOrderId = createdOrder?.id || currentOrderId;
+            if (newOrderId) {
+              onSuccess(newOrderId);
+            } else {
+              onSuccess(Date.now());
+            }
+            // Optionally navigate to Orders if provided
+            if (onNavigateToOrders) {
+              onNavigateToOrders();
+            }
+          } catch (error) {
+            Alert.alert('Error', 'Failed to create order in backend after sandbox payment.');
+          }
         }}
         onNavigateToOrders={onNavigateToOrders}
       />

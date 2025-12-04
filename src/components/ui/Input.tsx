@@ -1,20 +1,24 @@
 import React from 'react';
-import { TextInput, TextInputProps, StyleSheet, ViewStyle } from 'react-native';
+import { TextInput, TextInputProps, StyleSheet, ViewStyle, TextStyle, Platform } from 'react-native';
 import ModernDesignSystem from '../../styles/ModernDesignSystem';
 
 interface InputProps extends TextInputProps {
   error?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
 
 const Input: React.FC<InputProps> = ({
   error = false,
   disabled = false,
   style,
+  leftIcon,
+  rightIcon,
   ...props
 }) => {
-  const getInputStyle = (): ViewStyle => {
+  const getInputStyle = (): TextStyle => {
     const baseStyle = {
       backgroundColor: ModernDesignSystem.colors.surface.default,
       borderRadius: ModernDesignSystem.borderRadius.lg,
@@ -22,8 +26,8 @@ const Input: React.FC<InputProps> = ({
       paddingVertical: ModernDesignSystem.spacing[12],
       paddingHorizontal: ModernDesignSystem.spacing[16],
       fontSize: ModernDesignSystem.typography.fontSize.base,
-      color: ModernDesignSystem.colors.neutral[900],
-      fontFamily: ModernDesignSystem.typography.fontFamily.sans,
+      color: '#000000', // Explicit black color for better visibility
+      fontFamily: Platform.OS === 'ios' ? 'Arial' : 'Roboto', // Use standard fonts
     };
 
     if (error) {

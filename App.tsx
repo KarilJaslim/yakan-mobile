@@ -148,13 +148,13 @@ const ProductDetailScreenWrapper = ({ navigation, route }: any) => {
 
 const CustomOrderScreenWrapper = ({ navigation }: any) => {
   const { user } = useAuth();
-  const handleNavigateToOrders = () => navigation.navigate('Orders');
+  const handleNavigateToOrders = () => navigation.navigate('Main', { screen: 'Orders' });
   return (
     <AuthenticatedRoute navigation={navigation}>
       <CustomOrderScreen
         onNavigate={(screen: string) => {
           if (screen === 'login') navigation.replace('Login');
-          else if (screen === 'orders') navigation.navigate('Orders');
+          else if (screen === 'orders') navigation.navigate('Main', { screen: 'Orders' });
           else if (screen === 'custom-order-create') navigation.navigate('CustomOrderCreate');
         }}
       />
@@ -171,6 +171,7 @@ const CustomOrderCreateScreenWrapper = ({ navigation }: any) => {
         onNavigate={(screen: string) => {
           if (screen === 'login') navigation.replace('Login');
           else if (screen === 'back') navigation.goBack();
+          else if (screen === 'orders') navigation.navigate('Main', { screen: 'Orders' });
         }}
       />
     </AuthenticatedRoute>
@@ -181,10 +182,10 @@ const CheckoutScreenWrapper = ({ navigation }: any) => {
   const handleBack = () => navigation.goBack();
   const handleSuccess = (orderId: number) => {
     // Navigate to orders or success screen
-    navigation.navigate('Orders');
+    navigation.navigate('Main', { screen: 'Orders' });
   };
   const handleNavigateToOrders = () => {
-    navigation.navigate('Orders');
+    navigation.navigate('Main', { screen: 'Orders' });
   };
   
   return (
@@ -205,14 +206,7 @@ const ProfileScreenWrapper = ({ navigation }: any) => {
     navigation.replace('Login');
   };
   return (
-    <ProfileScreen
-      user={user}
-      onLogout={handleLogout}
-      onNavigate={(screen: string) => {
-        if (screen === 'custom-orders' || screen === 'customorder') navigation.navigate('CustomOrder');
-        else if (screen === 'orders') navigation.navigate('Orders');
-      }}
-    />
+    <ProfileScreen />
   );
 };
 

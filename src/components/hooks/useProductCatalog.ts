@@ -146,8 +146,8 @@ export const useProductCatalog = (): UseProductCatalogReturn => {
 
   useEffect(() => {
     return () => {
-      if (searchTimeout) {
-        clearTimeout(searchTimeout);
+      if (searchTimeout.current) {
+        clearTimeout(searchTimeout.current);
       }
     };
   }, [searchTimeout]);

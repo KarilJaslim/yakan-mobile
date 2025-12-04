@@ -73,7 +73,7 @@ const Button: React.FC<ButtonProps> = ({
   const getTextStyle = (): TextStyle => {
     const baseStyle = {
       fontFamily: ModernDesignSystem.typography.fontFamily.sans,
-      fontWeight: ModernDesignSystem.typography.fontWeight.semibold,
+      fontWeight: '700',
     };
 
     const sizeStyles = {
@@ -93,7 +93,7 @@ const Button: React.FC<ButtonProps> = ({
       ...baseStyle,
       ...sizeStyles[size],
       ...variantStyles[disabled ? 'disabled' : variant],
-    };
+    } as TextStyle;
   };
 
   return (

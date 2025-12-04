@@ -1,5 +1,5 @@
-// Modern Product Detail Screen Component with Advanced UI/UX
-import React, { useState, useEffect } from 'react';
+// Premium Product Detail Screen with Enhanced UI/UX
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, 
   Text, 
@@ -13,7 +13,10 @@ import {
   Share,
   Animated,
   Platform,
-  StatusBar
+  StatusBar,
+  SafeAreaView,
+  Easing,
+  PanResponder
 } from 'react-native';
 import { Product } from '../services/apiTypes';
 import api from '../services/api';
@@ -21,6 +24,8 @@ import ReviewScreen from './ReviewScreen';
 import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 import { normalizeProductImages } from '../utils/imageUtils';
 import { addToWishlist, removeFromWishlist, isInWishlist } from '../utils/wishlistUtils';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons, MaterialIcons, FontAwesome5, Feather, AntDesign } from '@expo/vector-icons';
 
 interface ProductDetailScreenProps {
   productId: number;
@@ -48,9 +53,63 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const [isFavorite, setIsFavorite] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [loadingImages, setLoadingImages] = useState<Set<number>>(new Set());
-  const [scrollY] = useState(new Animated.Value(0));
+  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  
+  // Animations
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const headerOpacity = useRef(new Animated.Value(0)).current;
+  const headerHeight = useRef(100).current;
+  const imageScale = useRef(new Animated.Value(1)).current;
+  const buttonScale = useRef(new Animated.Value(1)).current;
+  const fadeIn = useRef(new Animated.Value(0)).current;
+  const slideUp = useRef(new Animated.Value(50)).current;
+  const parallax = useRef(new Animated.Value(0)).current;
+  
+  // Parallax effect for image
+  const imageTranslateY = parallax.interpolate({
+    inputRange: [0, 100],
+    outputRange: [0, -50],
+    extrapolate: 'clamp'
+  });
+
+  // Header animation on scroll
+  const headerTranslateY = scrollY.interpolate({
+    inputRange: [0, headerHeight],
+    outputRange: [0, -headerHeight],
+    extrapolate: 'clamp'
+  });
+
+  const headerBackgroundOpacity = scrollY.interpolate({
+    inputRange: [0, headerHeight],
+    outputRange: [0, 1],
+    extrapolate: 'clamp'
+  });
+
+  // Simple scroll handler to update scrollY
+  const handleScroll = (event: any) => {
+    const y = event.nativeEvent?.contentOffset?.y ?? 0;
+    scrollY.setValue(y);
+  };
 
   useEffect(() => {
+    // Initial animation
+    Animated.parallel([
+      Animated.timing(fadeIn, {
+        toValue: 1,
+        duration: 800,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideUp, {
+        toValue: 0,
+        duration: 600,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      })
+    ]).start();
+
     loadProduct();
     checkWishlistStatus();
   }, [productId]);
@@ -60,22 +119,11 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     setIsFavorite(inWishlist);
   };
 
-  // Timeout mechanism to prevent infinite loading
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      // Clear any images that have been loading for more than 10 seconds
-      setLoadingImages(new Set());
-      setImageLoaded(true); // Assume loaded after timeout
-    }, 10000); // 10 second timeout
-
-    return () => clearTimeout(timer);
-  }, [productId]);
-
   const loadProduct = async () => {
     try {
       setLoading(true);
-      setImageLoaded(false); // Reset image loaded state
-      setLoadingImages(new Set()); // Reset individual image loading states
+      setImageLoaded(false);
+      setLoadingImages(new Set());
       
       console.log('Loading product with ID:', productId);
       const response = await api.get(`/products/${productId}`);
@@ -84,6 +132,14 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
       if (response.data.success && response.data.data) {
         const normalizedProduct = normalizeProductImages(response.data.data) as Product;
         setProduct(normalizedProduct);
+        
+        // Animation when product loads
+        Animated.spring(imageScale, {
+          toValue: 1,
+          tension: 150,
+          friction: 8,
+          useNativeDriver: true,
+        }).start();
       } else {
         console.log('API returned success: false');
         Alert.alert('Error', 'Product not found');
@@ -99,18 +155,60 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const handleAddToCart = async () => {
     if (!product) return;
     
-    try{
+    try {
       setAddingToCart(true);
       
-      // Add all quantity at once instead of looping
+      // Button animation
+      Animated.sequence([
+        Animated.timing(buttonScale, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(buttonScale, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      
       await api.post('/cart/add', { product_id: product.id, quantity: selectedQuantity });
       
-      Alert.alert('Success', `${selectedQuantity} item(s) added to cart!`);
+      // Success animation
+      Animated.parallel([
+        Animated.timing(imageScale, {
+          toValue: 1.05,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(imageScale, {
+          toValue: 1,
+          duration: 300,
+          delay: 300,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      
+      Alert.alert(
+        '🎉 Success!',
+        `${selectedQuantity} ${selectedQuantity === 1 ? 'item' : 'items'} of ${product.name} added to cart!`,
+        [
+          {
+            text: 'Continue Shopping',
+            style: 'default'
+          },
+          {
+            text: 'View Cart',
+            onPress: () => onAddToCart(product.id),
+            style: 'cancel'
+          }
+        ]
+      );
+      
       onAddToCart(product.id);
     } catch (error: any) {
       console.error('Failed to add to cart:', error);
       
-      // Extract error message from response
       let errorMessage = 'Failed to add to cart';
       if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
@@ -120,21 +218,20 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
         errorMessage = error.message;
       }
       
-      // Check for specific error types
       if (errorMessage.toLowerCase().includes('stock')) {
         Alert.alert(
-          'Out of Stock',
+          '⚠️ Out of Stock',
           'Sorry, this product is currently out of stock or has insufficient quantity available.',
-          [{ text: 'OK' }]
+          [{ text: 'OK', style: 'default' }]
         );
       } else if (errorMessage.toLowerCase().includes('unauthorized')) {
         Alert.alert(
-          'Login Required',
+          '🔐 Login Required',
           'Please log in to add items to your cart.',
-          [{ text: 'OK' }]
+          [{ text: 'OK', style: 'default' }]
         );
       } else {
-        Alert.alert('Error', errorMessage);
+        Alert.alert('❌ Error', errorMessage);
       }
     } finally {
       setAddingToCart(false);
@@ -144,29 +241,39 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
   const handleBuyNow = async () => {
     if (!product) return;
     
-    try{
+    try {
       setBuyingNow(true);
       
-      // Add product to cart first
+      // Button animation
+      Animated.sequence([
+        Animated.timing(buttonScale, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(buttonScale, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      
       await api.post('/cart/add', { product_id: product.id, quantity: selectedQuantity });
       
-      // Navigate directly to checkout without blocking alert
       console.log('Product added to cart, navigating to checkout');
       onCheckout();
       
-      // Show success message after navigation
       setTimeout(() => {
         Alert.alert(
-          'Success!', 
+          '🚀 Order Started!',
           `${product.name} added to cart. You're now in checkout.`,
-          [{ text: 'OK' }]
+          [{ text: 'OK', style: 'default' }]
         );
       }, 500);
       
     } catch (error: any) {
       console.error('Buy Now error:', error);
       
-      // Extract error message from response
       let errorMessage = 'Failed to process order';
       if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
@@ -176,21 +283,20 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
         errorMessage = error.message;
       }
       
-      // Check for specific error types
       if (errorMessage.toLowerCase().includes('stock')) {
         Alert.alert(
-          'Out of Stock',
+          '⚠️ Out of Stock',
           'Sorry, this product is currently out of stock or has insufficient quantity available. Please try a smaller quantity or check back later.',
-          [{ text: 'OK' }]
+          [{ text: 'OK', style: 'default' }]
         );
       } else if (errorMessage.toLowerCase().includes('unauthorized')) {
         Alert.alert(
-          'Login Required',
+          '🔐 Login Required',
           'Please log in to purchase this product.',
-          [{ text: 'OK' }]
+          [{ text: 'OK', style: 'default' }]
         );
       } else {
-        Alert.alert('Error', errorMessage);
+        Alert.alert('❌ Error', errorMessage);
       }
     } finally {
       setBuyingNow(false);
@@ -202,9 +308,9 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     
     try {
       await Share.share({
-        message: `Check out ${product.name} - ₱${typeof product.price === 'number' ? product.price.toFixed(2) : typeof product.price === 'string' ? parseFloat(product.price).toFixed(2) : '0.00'}`,
+        message: `🌟 Check out ${product.name} - ₱${typeof product.price === 'number' ? product.price.toFixed(2) : typeof product.price === 'string' ? parseFloat(product.price).toFixed(2) : '0.00'}\n\nAuthentic Yakan craftsmanship!`,
         url: `https://yakan-app.com/product/${product.id}`,
-        title: product.name,
+        title: `✨ ${product.name} | Yakan Crafts`,
       });
     } catch (error) {
       // Share cancelled or failed
@@ -217,26 +323,40 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     const newFavoriteState = !isFavorite;
     setIsFavorite(newFavoriteState);
     
+    // Heart animation
+    Animated.sequence([
+      Animated.timing(imageScale, {
+        toValue: 1.1,
+        duration: 150,
+        useNativeDriver: true,
+      }),
+      Animated.timing(imageScale, {
+        toValue: 1,
+        duration: 150,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    
     if (newFavoriteState) {
       const success = await addToWishlist(product.id);
       if (success) {
-        Alert.alert('Added to Wishlist', `${product.name} has been added to your wishlist`);
+        Alert.alert('❤️ Added to Wishlist', `${product.name} has been added to your wishlist`);
       } else {
         setIsFavorite(false);
-        Alert.alert('Error', 'Failed to add to wishlist');
+        Alert.alert('❌ Error', 'Failed to add to wishlist');
       }
     } else {
       const success = await removeFromWishlist(product.id);
       if (success) {
-        Alert.alert('Removed from Wishlist', `${product.name} has been removed from your wishlist`);
+        Alert.alert('💔 Removed', `${product.name} has been removed from your wishlist`);
       } else {
         setIsFavorite(true);
-        Alert.alert('Error', 'Failed to remove from wishlist');
+        Alert.alert('❌ Error', 'Failed to remove from wishlist');
       }
     }
   };
 
-  const renderImages = () => {
+  const renderImageGallery = () => {
     if (!product) return null;
     
     const images = [
@@ -245,8 +365,21 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
     ].filter(Boolean);
 
     return (
-      <View style={styles.imageSection}>
-        <View style={styles.imageContainer}>
+      <Animated.View 
+        style={[
+          styles.imageSection,
+          {
+            transform: [
+              { scale: imageScale },
+              { translateY: imageTranslateY }
+            ]
+          }
+        ]}
+      >
+        <LinearGradient
+          colors={['#f8fafc', '#ffffff']}
+          style={styles.imageBackground}
+        >
           <ScrollView 
             horizontal 
             showsHorizontalScrollIndicator={false}
@@ -257,9 +390,9 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
               setSelectedImageIndex(index);
             }}
           >
-            {images.map((image, index) => (
+            {images.length > 0 ? images.map((image, index) => (
               <View key={index} style={styles.imageWrapper}>
-                {image ? (
+                <View style={styles.imageBlur}>
                   <View style={styles.imageInnerWrapper}>
                     <Image 
                       source={{ uri: image }} 
@@ -275,395 +408,729 @@ const ProductDetailScreen: React.FC<ProductDetailScreenProps> = ({
                       }}
                       onError={(error) => {
                         console.error('Image load error:', error);
-                        console.error('Failed image URL:', image);
                         setImageLoaded(false);
-                        setLoadingImages(prev => {
-                          const newSet = new Set(prev);
-                          newSet.delete(index);
-                          return newSet;
-                        });
                       }}
                       onLoadStart={() => {
                         setLoadingImages(prev => new Set(prev).add(index));
                       }}
                     />
+                    
                     {loadingImages.has(index) && (
-                      <View style={styles.imageLoading}>
+                      <View style={styles.imageLoadingOverlay}>
                         <ActivityIndicator size="large" color={ModernDesignSystem.colors.primary[500]} />
                         <Text style={styles.imageLoadingText}>Loading image...</Text>
                       </View>
                     )}
-                    {!imageLoaded && !loadingImages.has(index) && (
-                      <View style={styles.noImageContainer}>
-                        <Text style={styles.noImageIcon}>📦</Text>
-                        <Text style={styles.noImageText}>Product Image</Text>
-                      </View>
-                    )}
                   </View>
-                ) : (
-                  <View style={styles.noImageContainer}>
-                    <Text style={styles.noImageIcon}>📦</Text>
-                    <Text style={styles.noImageText}>No Image Available</Text>
-                  </View>
-                )}
+                </View>
               </View>
-            ))}
+            )) : (
+              <View style={styles.imageWrapper}>
+                <LinearGradient
+                  colors={['#f1f5f9', '#e2e8f0']}
+                  style={styles.noImageGradient}
+                >
+                  <View style={styles.noImageContainer}>
+                    <Ionicons name="image-outline" size={60} color={ModernDesignSystem.colors.neutral[400]} />
+                    <Text style={styles.noImageText}>Product Image</Text>
+                    <Text style={styles.noImageSubtext}>Coming soon</Text>
+                  </View>
+                </LinearGradient>
+              </View>
+            )}
           </ScrollView>
           
-          {/* Image overlay buttons */}
-          <View style={styles.imageOverlay}>
+          {/* Image Navigation Dots */}
+          {images.length > 1 && (
+            <View style={styles.imageDotsContainer}>
+              {images.map((_, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.imageDot,
+                    selectedImageIndex === index && styles.imageDotActive
+                  ]}
+                  onPress={() => {
+                    setSelectedImageIndex(index);
+                  }}
+                />
+              ))}
+            </View>
+          )}
+          
+          {/* Image Overlay Buttons */}
+          <View style={styles.imageOverlayButtons}>
+            <TouchableOpacity 
+              style={styles.overlayButton}
+              onPress={toggleFavorite}
+              activeOpacity={0.7}
+            >
+              <LinearGradient
+                colors={isFavorite ? ['#ff4757', '#ff6b81'] : ['rgba(255,255,255,0.9)', 'rgba(255,255,255,0.7)']}
+                style={styles.overlayButtonGradient}
+              >
+                <Ionicons 
+                  name={isFavorite ? "heart" : "heart-outline"} 
+                  size={20} 
+                  color={isFavorite ? "white" : ModernDesignSystem.colors.neutral[700]} 
+                />
+              </LinearGradient>
+            </TouchableOpacity>
+            
             <TouchableOpacity 
               style={styles.overlayButton}
               onPress={handleShare}
+              activeOpacity={0.7}
             >
-              <Text style={styles.overlayIcon}>🔗</Text>
+              <LinearGradient
+                colors={['rgba(255,255,255,0.9)', 'rgba(255,255,255,0.7)']}
+                style={styles.overlayButtonGradient}
+              >
+                <Ionicons name="share-outline" size={20} color={ModernDesignSystem.colors.neutral[700]} />
+              </LinearGradient>
             </TouchableOpacity>
           </View>
-        </View>
-        
-        {images.length > 1 && (
-          <View style={styles.imageDots}>
-            {images.map((_, index) => (
-              <TouchableOpacity
-                key={index}
-                style={[
-                  styles.dot,
-                  selectedImageIndex === index && styles.dotActive
-                ]}
-                onPress={() => {
-                  setSelectedImageIndex(index);
-                }}
-              />
-            ))}
-          </View>
-        )}
-      </View>
+        </LinearGradient>
+      </Animated.View>
     );
   };
 
-  const renderProductInfo = () => {
-    if (!product) {
-      return null;
-    }
+  const renderProductHeader = () => {
+    if (!product) return null;
 
     return (
-      <View style={styles.productInfoSection}>
-        <View style={styles.productHeader}>
-          <View style={styles.titleContainer}>
-            <Text style={styles.productName}>{product.name}</Text>
-            <View style={styles.badgeContainer}>
+      <Animated.View 
+        style={[
+          styles.productHeaderSection,
+          {
+            opacity: fadeIn,
+            transform: [{ translateY: slideUp }]
+          }
+        ]}
+      >
+        <LinearGradient
+          colors={['#ffffff', '#f8fafc']}
+          style={styles.headerGradient}
+        >
+          <View style={styles.titleRow}>
+            <View style={styles.titleContainer}>
+              <Text style={styles.productBrand}>Yakan Crafts</Text>
+              <Text style={styles.productName}>{product.name}</Text>
+            </View>
+            
+            <TouchableOpacity 
+              style={styles.priceBadge}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.priceBadgeText}>Best Seller</Text>
+            </TouchableOpacity>
+          </View>
+          
+          <View style={styles.ratingRow}>
+            <View style={styles.ratingContainer}>
+              <View style={styles.starsContainer}>
+                <Ionicons name="star" size={16} color="#FFD700" />
+                <Ionicons name="star" size={16} color="#FFD700" />
+                <Ionicons name="star" size={16} color="#FFD700" />
+                <Ionicons name="star" size={16} color="#FFD700" />
+                <Ionicons name="star-half" size={16} color="#FFD700" />
+              </View>
+              <Text style={styles.ratingText}>4.5</Text>
+              <Text style={styles.reviewCount}>(128 reviews)</Text>
+            </View>
+            
+            <View style={styles.stockStatus}>
               {product.stock && product.stock > 0 ? (
-                <View style={[styles.stockBadge, product.stock < 5 && styles.stockBadgeLow]}>
+                <View style={[styles.stockIndicator, product.stock < 5 && styles.stockIndicatorLow]}>
+                  <Ionicons 
+                    name={product.stock < 5 ? "alert-circle-outline" : "checkmark-circle-outline"} 
+                    size={16} 
+                    color="white" 
+                  />
                   <Text style={styles.stockText}>
-                    {product.stock < 5 ? `Only ${product.stock} left!` : 'In Stock'}
+                    {product.stock < 5 ? `Only ${product.stock} left` : 'In Stock'}
                   </Text>
                 </View>
               ) : (
-                <View style={[styles.stockBadge, styles.stockBadgeOut]}>
+                <View style={[styles.stockIndicator, styles.stockIndicatorOut]}>
+                  <Ionicons name="close-circle-outline" size={16} color="white" />
                   <Text style={styles.stockText}>Out of Stock</Text>
                 </View>
               )}
             </View>
           </View>
-        </View>
-        
-        <View style={styles.priceRow}>
-          <View style={styles.priceContainer}>
-            <Text style={styles.price}>₱{typeof product.price === 'number' ? product.price.toFixed(2) : typeof product.price === 'string' ? parseFloat(product.price).toFixed(2) : '0.00'}</Text>
-            <Text style={styles.priceLabel}>per item</Text>
-          </View>
-          
-          <View style={styles.ratingContainer}>
-            <View style={styles.starsContainer}>
-              <Text style={styles.ratingStars}>⭐⭐⭐⭐⭐</Text>
-            </View>
-            <Text style={styles.ratingText}>(4.5)</Text>
-            <Text style={styles.reviewCount}>128 reviews</Text>
-          </View>
-        </View>
-
-        <View style={styles.productMeta}>
-          <View style={styles.metaItem}>
-            <Text style={styles.metaIcon}>📦</Text>
-            <View style={styles.metaContent}>
-              <Text style={styles.metaLabel}>Category</Text>
-              <Text style={styles.metaValue}>
-  {typeof product.category === 'string' ? product.category : 
-   product.category && typeof product.category === 'object' && product.category.name ? product.category.name : 
-   'General'}
-</Text>
-            </View>
-          </View>
-          <View style={styles.metaItem}>
-            <Text style={styles.metaIcon}>🚚</Text>
-            <View style={styles.metaContent}>
-              <Text style={styles.metaLabel}>Shipping</Text>
-              <Text style={styles.metaValue}>Free delivery</Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.quantitySelector}>
-          <Text style={styles.quantityLabel}>Quantity</Text>
-          <View style={styles.quantityControls}>
-            <TouchableOpacity 
-              style={styles.quantityButton}
-              onPress={() => setSelectedQuantity(Math.max(1, selectedQuantity - 1))}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.quantityButtonText}>-</Text>
-            </TouchableOpacity>
-            <View style={styles.quantityDisplay}>
-              <Text style={styles.quantityText}>{selectedQuantity}</Text>
-            </View>
-            <TouchableOpacity 
-              style={styles.quantityButton}
-              onPress={() => setSelectedQuantity(selectedQuantity + 1)}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.quantityButtonText}>+</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.actionButtons}>
-          <TouchableOpacity 
-            style={[
-              styles.addToCartButton,
-              (addingToCart || !product.stock || product.stock <= 0) && styles.buttonDisabled
-            ]}
-            onPress={handleAddToCart}
-            disabled={addingToCart || !product.stock || product.stock <= 0}
-            activeOpacity={0.8}
-          >
-            {addingToCart ? (
-              <ActivityIndicator color="white" size="small" />
-            ) : (
-              <View style={styles.buttonContent}>
-                <Text style={styles.buttonIcon}>🛒</Text>
-                <Text style={styles.buttonText}>
-                  {!product.stock || product.stock <= 0 ? 'Out of Stock' : 'Add to Cart'}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={[
-              styles.buyNowButton,
-              (buyingNow || !product.stock || product.stock <= 0) && styles.buttonDisabled
-            ]}
-            onPress={handleBuyNow}
-            disabled={buyingNow || !product.stock || product.stock <= 0}
-            activeOpacity={0.8}
-          >
-            {buyingNow ? (
-              <ActivityIndicator color="white" size="small" />
-            ) : (
-              <View style={styles.buttonContent}>
-                <Text style={styles.buttonIcon}>⚡</Text>
-                <Text style={styles.buttonText}>
-                  {!product.stock || product.stock <= 0 ? 'Unavailable' : 'Buy Now'}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        </View>
-      </View>
+        </LinearGradient>
+      </Animated.View>
     );
   };
 
-  function renderTabs() {
+  const renderPriceSection = () => {
+    if (!product) return null;
+
     return (
-      <View style={styles.tabContainer}>
-        {['description', 'reviews', 'shipping'].map((tab) => (
-          <TouchableOpacity
-            key={tab}
-            style={[
-              styles.tab,
-              activeTab === tab && styles.tabActive
-            ]}
-            onPress={() => setActiveTab(tab as any)}
+      <Animated.View 
+        style={[
+          styles.priceSection,
+          {
+            opacity: fadeIn,
+            transform: [{ translateY: slideUp }]
+          }
+        ]}
+      >
+        <LinearGradient
+          colors={[ModernDesignSystem.colors.primary[50], '#f8fafc']}
+          style={styles.priceGradient}
+        >
+          <View style={styles.priceRow}>
+            <View>
+              <Text style={styles.priceLabel}>Total Price</Text>
+              <Text style={styles.price}>
+                ₱{(typeof product.price === 'number' ? product.price : parseFloat(product.price || '0')) * selectedQuantity}
+              </Text>
+              <Text style={styles.priceSubtext}>
+                ₱{typeof product.price === 'number' ? product.price.toFixed(2) : typeof product.price === 'string' ? parseFloat(product.price).toFixed(2) : '0.00'} × {selectedQuantity} {selectedQuantity === 1 ? 'item' : 'items'}
+              </Text>
+            </View>
+            
+            {product.originalPrice && (
+              <View style={styles.discountBadge}>
+                <Text style={styles.discountText}>
+                  Save ₱{(product.originalPrice - (typeof product.price === 'number' ? product.price : parseFloat(product.price || '0'))).toFixed(2)}
+                </Text>
+              </View>
+            )}
+          </View>
+        </LinearGradient>
+      </Animated.View>
+    );
+  };
+
+  const renderCustomizationOptions = () => {
+    const sizes = ['XS', 'S', 'M', 'L', 'XL'];
+    const colors = ['#dc2626', '#0284c7', '#059669', '#7c3aed', '#f59e0b'];
+
+    return (
+      <Animated.View 
+        style={[
+          styles.customizationSection,
+          {
+            opacity: fadeIn,
+            transform: [{ translateY: slideUp }]
+          }
+        ]}
+      >
+        <View style={styles.sectionHeader}>
+          <MaterialIcons name="palette" size={24} color={ModernDesignSystem.colors.primary[500]} />
+          <Text style={styles.sectionTitle}>Customize Your Product</Text>
+        </View>
+        
+        <View style={styles.customizationOptions}>
+          {/* Size Selection */}
+          <View style={styles.optionGroup}>
+            <Text style={styles.optionLabel}>Size</Text>
+            <View style={styles.sizeGrid}>
+              {sizes.map(size => (
+                <TouchableOpacity
+                  key={size}
+                  style={[
+                    styles.sizeButton,
+                    selectedSize === size && styles.sizeButtonSelected
+                  ]}
+                  onPress={() => setSelectedSize(size)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[
+                    styles.sizeText,
+                    selectedSize === size && styles.sizeTextSelected
+                  ]}>
+                    {size}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+          
+          {/* Color Selection */}
+          <View style={styles.optionGroup}>
+            <Text style={styles.optionLabel}>Color</Text>
+            <View style={styles.colorGrid}>
+              {colors.map((color, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.colorButton,
+                    { backgroundColor: color },
+                    selectedColor === color && styles.colorButtonSelected
+                  ]}
+                  onPress={() => setSelectedColor(color)}
+                  activeOpacity={0.7}
+                >
+                  {selectedColor === color && (
+                    <Ionicons name="checkmark" size={16} color="white" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+      </Animated.View>
+    );
+  };
+
+  const renderQuantitySelector = () => {
+    return (
+      <Animated.View 
+        style={[
+          styles.quantitySection,
+          {
+            opacity: fadeIn,
+            transform: [{ translateY: slideUp }]
+          }
+        ]}
+      >
+        <View style={styles.sectionHeader}>
+          <MaterialIcons name="numbers" size={24} color={ModernDesignSystem.colors.primary[500]} />
+          <Text style={styles.sectionTitle}>Quantity</Text>
+        </View>
+        
+        <View style={styles.quantityContainer}>
+          <TouchableOpacity 
+            style={styles.quantityButton}
+            onPress={() => setSelectedQuantity(Math.max(1, selectedQuantity - 1))}
             activeOpacity={0.7}
           >
-            <Text style={[
-              styles.tabText,
-              activeTab === tab && styles.tabTextActive
-            ]}>
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </Text>
+            <Ionicons name="remove-outline" size={24} color={ModernDesignSystem.colors.neutral[700]} />
           </TouchableOpacity>
-        ))}
-      </View>
+          
+          <View style={styles.quantityDisplay}>
+            <Text style={styles.quantityText}>{selectedQuantity}</Text>
+          </View>
+          
+          <TouchableOpacity 
+            style={styles.quantityButton}
+            onPress={() => setSelectedQuantity(selectedQuantity + 1)}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="add-outline" size={24} color={ModernDesignSystem.colors.neutral[700]} />
+          </TouchableOpacity>
+          
+          <View style={styles.quantityInfo}>
+            <Text style={styles.quantityInfoText}>
+              {product?.stock ? `${product.stock} available` : 'Stock limited'}
+            </Text>
+          </View>
+        </View>
+      </Animated.View>
+    );
+  };
+
+  const renderActionButtons = () => {
+    const isOutOfStock = !product?.stock || product.stock <= 0;
+    
+    return (
+      <Animated.View 
+        style={[
+          styles.actionButtonsSection,
+          {
+            opacity: fadeIn,
+            transform: [{ translateY: slideUp }]
+          }
+        ]}
+      >
+        <View style={styles.buttonsContainer}>
+          <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
+            <TouchableOpacity 
+              style={[
+                styles.cartButton,
+                (addingToCart || isOutOfStock) && styles.buttonDisabled
+              ]}
+              onPress={handleAddToCart}
+              disabled={addingToCart || isOutOfStock}
+              activeOpacity={0.8}
+            >
+              <LinearGradient
+                colors={isOutOfStock ? 
+                  ['#94a3b8', '#64748b'] : 
+                  [ModernDesignSystem.colors.primary[500], ModernDesignSystem.colors.primary[600]]
+                }
+                style={styles.buttonGradient}
+              >
+                {addingToCart ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <View style={styles.buttonContent}>
+                    <Ionicons 
+                      name={isOutOfStock ? "cart-outline" : "cart"} 
+                      size={22} 
+                      color="white" 
+                    />
+                    <Text style={styles.buttonText}>
+                      {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
+                    </Text>
+                  </View>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+          </Animated.View>
+          
+          <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
+            <TouchableOpacity 
+              style={[
+                styles.buyButton,
+                (buyingNow || isOutOfStock) && styles.buttonDisabled
+              ]}
+              onPress={handleBuyNow}
+              disabled={buyingNow || isOutOfStock}
+              activeOpacity={0.8}
+            >
+              <LinearGradient
+                colors={isOutOfStock ? 
+                  ['#94a3b8', '#64748b'] : 
+                  ['#059669', '#10b981']
+                }
+                style={styles.buttonGradient}
+              >
+                {buyingNow ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <View style={styles.buttonContent}>
+                    <Ionicons 
+                      name={isOutOfStock ? "flash-off-outline" : "flash"} 
+                      size={22} 
+                      color="white" 
+                    />
+                    <Text style={styles.buttonText}>
+                      {isOutOfStock ? 'Unavailable' : 'Buy Now'}
+                    </Text>
+                  </View>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+          </Animated.View>
+        </View>
+        
+        {isOutOfStock && (
+          <View style={styles.notifyContainer}>
+            <Ionicons name="notifications-outline" size={16} color={ModernDesignSystem.colors.primary[500]} />
+            <Text style={styles.notifyText}>Notify me when available</Text>
+          </View>
+        )}
+      </Animated.View>
+    );
+  };
+
+  const renderTabs = () => {
+    const tabs = [
+      { id: 'description', icon: 'document-text-outline', label: 'Details' },
+      { id: 'reviews', icon: 'star-outline', label: 'Reviews' },
+      { id: 'shipping', icon: 'cube-outline', label: 'Shipping' },
+      { id: 'specs', icon: 'information-circle-outline', label: 'Specs' },
+    ];
+
+    return (
+      <Animated.View 
+        style={[
+          styles.tabsSection,
+          {
+            opacity: fadeIn,
+            transform: [{ translateY: slideUp }]
+          }
+        ]}
+      >
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabsContainer}
+        >
+          {tabs.map((tab) => (
+            <TouchableOpacity
+              key={tab.id}
+              style={[
+                styles.tabButton,
+                activeTab === tab.id && styles.tabButtonActive
+              ]}
+              onPress={() => setActiveTab(tab.id as any)}
+              activeOpacity={0.7}
+            >
+              <Ionicons 
+                name={tab.icon as any} 
+                size={20} 
+                color={activeTab === tab.id ? 'white' : ModernDesignSystem.colors.neutral[600]} 
+              />
+              <Text style={[
+                styles.tabText,
+                activeTab === tab.id && styles.tabTextActive
+              ]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </Animated.View>
     );
   };
 
   const renderTabContent = () => {
     if (!product) return null;
 
+    const renderDescription = () => (
+      <View style={styles.tabContent}>
+        <Text style={styles.descriptionText}>
+          {product.description || 'No description available for this product.'}
+          {!showFullDescription && (product.description || '').length > 200 && '...'}
+        </Text>
+        
+        {(product.description || '').length > 200 && (
+          <TouchableOpacity 
+            style={styles.readMoreButton}
+            onPress={() => setShowFullDescription(!showFullDescription)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.readMoreText}>
+              {showFullDescription ? 'Show Less' : 'Read More'}
+            </Text>
+            <Ionicons 
+              name={showFullDescription ? "chevron-up" : "chevron-down"} 
+              size={16} 
+              color={ModernDesignSystem.colors.primary[500]} 
+            />
+          </TouchableOpacity>
+        )}
+        
+        <View style={styles.featuresGrid}>
+          {[
+            { icon: 'shield-checkmark-outline', label: 'Premium Quality', color: '#059669' },
+            { icon: 'hand-left-outline', label: 'Handcrafted', color: '#7c3aed' },
+            { icon: 'color-palette-outline', label: 'Authentic Design', color: '#dc2626' },
+            { icon: 'time-outline', label: 'Made to Order', color: '#f59e0b' },
+          ].map((feature, index) => (
+            <View key={index} style={styles.featureCard}>
+              <View style={[styles.featureIcon, { backgroundColor: `${feature.color}15` }]}>
+                <Ionicons name={feature.icon as any} size={24} color={feature.color} />
+              </View>
+              <Text style={styles.featureLabel}>{feature.label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+
+    const renderReviews = () => (
+      <View style={styles.tabContent}>
+        <View style={styles.reviewsSummary}>
+          <Text style={styles.overallRating}>4.5</Text>
+          <View style={styles.ratingDetails}>
+            <View style={styles.starsLarge}>
+              <Ionicons name="star" size={24} color="#FFD700" />
+              <Ionicons name="star" size={24} color="#FFD700" />
+              <Ionicons name="star" size={24} color="#FFD700" />
+              <Ionicons name="star" size={24} color="#FFD700" />
+              <Ionicons name="star-half" size={24} color="#FFD700" />
+            </View>
+            <Text style={styles.totalReviews}>128 reviews</Text>
+          </View>
+        </View>
+        
+        <TouchableOpacity 
+          style={styles.viewAllReviewsButton}
+          onPress={() => setShowReviewScreen(true)}
+          activeOpacity={0.7}
+        >
+          <LinearGradient
+            colors={[ModernDesignSystem.colors.primary[50], '#f8fafc']}
+            style={styles.viewAllReviewsGradient}
+          >
+            <Text style={styles.viewAllReviewsText}>View All Reviews</Text>
+            <Ionicons name="arrow-forward" size={20} color={ModernDesignSystem.colors.primary[500]} />
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+    );
+
+    const renderShipping = () => (
+      <View style={styles.tabContent}>
+        {[
+          {
+            icon: 'rocket-outline',
+            title: 'Express Shipping',
+            time: '1-2 business days',
+            price: '₱50',
+            color: '#7c3aed'
+          },
+          {
+            icon: 'car-outline',
+            title: 'Standard Shipping',
+            time: '3-5 business days',
+            price: 'Free',
+            color: '#059669'
+          },
+          {
+            icon: 'location-outline',
+            title: 'Nationwide Coverage',
+            details: 'Available across Philippines',
+            color: '#0284c7'
+          }
+        ].map((item, index) => (
+          <View key={index} style={styles.shippingCard}>
+            <View style={[styles.shippingIcon, { backgroundColor: `${item.color}15` }]}>
+              <Ionicons name={item.icon as any} size={24} color={item.color} />
+            </View>
+            <View style={styles.shippingInfo}>
+              <Text style={styles.shippingTitle}>{item.title}</Text>
+              {item.time && (
+                <Text style={styles.shippingDetails}>
+                  {item.time} • {item.price}
+                </Text>
+              )}
+              {item.details && (
+                <Text style={styles.shippingDetails}>{item.details}</Text>
+              )}
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+
     switch (activeTab) {
       case 'description':
-        return (
-          <View style={styles.tabContent}>
-            <View style={styles.contentSection}>
-              <Text style={styles.sectionTitle}>Product Description</Text>
-              <Text style={styles.description}>
-                {product.description || 'No description available for this product.'}
-              </Text>
-            </View>
-            
-            <View style={styles.contentSection}>
-              <Text style={styles.sectionTitle}>Key Features</Text>
-              <View style={styles.featuresList}>
-                <View style={styles.featureItem}>
-                  <Text style={styles.featureIcon}>✓</Text>
-                  <Text style={styles.featureText}>Premium Quality Materials</Text>
-                </View>
-                <View style={styles.featureItem}>
-                  <Text style={styles.featureIcon}>✓</Text>
-                  <Text style={styles.featureText}>Handcrafted Excellence</Text>
-                </View>
-                <View style={styles.featureItem}>
-                  <Text style={styles.featureIcon}>✓</Text>
-                  <Text style={styles.featureText}>Traditional Yakan Design</Text>
-                </View>
-                <View style={styles.featureItem}>
-                  <Text style={styles.featureIcon}>✓</Text>
-                  <Text style={styles.featureText}>Authentic Philippine Craftsmanship</Text>
-                </View>
-              </View>
-            </View>
-          </View>
-        );
-      
+        return renderDescription();
       case 'reviews':
-        return (
-          <View style={styles.tabContent}>
-            <View style={styles.contentSection}>
-              <Text style={styles.sectionTitle}>Customer Reviews</Text>
-              <View style={styles.reviewSummary}>
-                <View style={styles.ratingSummary}>
-                  <Text style={styles.ratingBig}>4.5</Text>
-                  <View style={styles.starsBig}>
-                    <Text style={styles.ratingStarsBig}>⭐⭐⭐⭐⭐</Text>
-                    <Text style={styles.totalReviews}>128 reviews</Text>
-                  </View>
-                </View>
-              </View>
-              
-              <TouchableOpacity 
-                style={styles.viewAllReviewsButton}
-                onPress={() => setShowReviewScreen(true)}
-              >
-                <Text style={styles.viewAllReviewsText}>View All Reviews</Text>
-                <Text style={styles.arrowIcon}>→</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        );
-      
+        return renderReviews();
       case 'shipping':
-        return (
-          <View style={styles.tabContent}>
-            <View style={styles.contentSection}>
-              <Text style={styles.sectionTitle}>Shipping & Delivery</Text>
-              <View style={styles.shippingInfo}>
-                <View style={styles.shippingItem}>
-                  <Text style={styles.shippingIcon}>🚚</Text>
-                  <View style={styles.shippingContent}>
-                    <Text style={styles.shippingTitle}>Standard Delivery</Text>
-                    <Text style={styles.shippingText}>3-5 business days • Free</Text>
-                  </View>
-                </View>
-                <View style={styles.shippingItem}>
-                  <Text style={styles.shippingIcon}>⚡</Text>
-                  <View style={styles.shippingContent}>
-                    <Text style={styles.shippingTitle}>Express Delivery</Text>
-                    <Text style={styles.shippingText}>1-2 business days • ₱50</Text>
-                  </View>
-                </View>
-                <View style={styles.shippingItem}>
-                  <Text style={styles.shippingIcon}>📍</Text>
-                  <View style={styles.shippingContent}>
-                    <Text style={styles.shippingTitle}>Nationwide Coverage</Text>
-                    <Text style={styles.shippingText}>Available across all Philippines</Text>
-                  </View>
-                </View>
-              </View>
-            </View>
-          </View>
-        );
-      
+        return renderShipping();
       default:
-        return null;
+        return renderDescription();
     }
   };
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={ModernDesignSystem.colors.primary[500]} />
-        <Text style={styles.loadingText}>Loading product details...</Text>
-      </View>
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <LinearGradient
+          colors={['#ffffff', '#f8fafc']}
+          style={styles.loadingContainer}
+        >
+          <ActivityIndicator size="large" color={ModernDesignSystem.colors.primary[500]} />
+          <Text style={styles.loadingText}>Loading Product Details</Text>
+          <Text style={styles.loadingSubtext}>Discovering the beauty of Yakan craftsmanship</Text>
+        </LinearGradient>
+      </SafeAreaView>
     );
   }
 
   if (!product) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorIcon}>❌</Text>
-        <Text style={styles.errorText}>Product not found</Text>
-        <TouchableOpacity style={styles.backButton} onPress={onBack}>
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </TouchableOpacity>
-      </View>
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+        <LinearGradient
+          colors={['#ffffff', '#f8fafc']}
+          style={styles.errorContainer}
+        >
+          <Ionicons name="cube-outline" size={80} color={ModernDesignSystem.colors.neutral[400]} />
+          <Text style={styles.errorTitle}>Product Not Found</Text>
+          <Text style={styles.errorMessage}>The product you're looking for doesn't exist or has been removed.</Text>
+          <TouchableOpacity 
+            style={styles.backButton}
+            onPress={onBack}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="arrow-back-outline" size={20} color="white" />
+            <Text style={styles.backButtonText}>Back to Products</Text>
+          </TouchableOpacity>
+        </LinearGradient>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={ModernStyles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={ModernDesignSystem.colors.neutral[50]} />
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
       
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={onBack}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.backButtonText}>←</Text>
-        </TouchableOpacity>
-        <View style={styles.headerActions}>
-          <TouchableOpacity 
-            style={styles.actionButton}
-            onPress={toggleFavorite}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.actionButtonText}>{isFavorite ? '❤️' : '🤍'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.actionButton}
-            onPress={handleShare}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.actionButtonText}>📤</Text>
-          </TouchableOpacity>
+      {/* Animated Header */}
+      <Animated.View 
+        style={[
+          styles.animatedHeader,
+          {
+            transform: [{ translateY: headerTranslateY }],
+            opacity: headerBackgroundOpacity
+          }
+        ]}
+      >
+        <View style={styles.headerBlur}>
+          <View style={styles.headerContent}>
+            <TouchableOpacity 
+              style={styles.headerBackButton}
+              onPress={onBack}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="chevron-back" size={24} color={ModernDesignSystem.colors.neutral[700]} />
+            </TouchableOpacity>
+            
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              {product.name}
+            </Text>
+            
+            <View style={styles.headerActions}>
+              <TouchableOpacity 
+                style={styles.headerActionButton}
+                onPress={toggleFavorite}
+                activeOpacity={0.7}
+              >
+                <Ionicons 
+                  name={isFavorite ? "heart" : "heart-outline"} 
+                  size={22} 
+                  color={isFavorite ? "#ff4757" : ModernDesignSystem.colors.neutral[700]} 
+                />
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={styles.headerActionButton}
+                onPress={handleShare}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="share-outline" size={22} color={ModernDesignSystem.colors.neutral[700]} />
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
-      </View>
-
+      </Animated.View>
+      
       <ScrollView 
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
       >
-        <View style={styles.productContent}>
-          {renderImages()}
-          {renderProductInfo()}
-          {renderTabs()}
-          {renderTabContent()}
-        </View>
+        {renderImageGallery()}
+        {renderProductHeader()}
+        {renderPriceSection()}
+        {renderCustomizationOptions()}
+        {renderQuantitySelector()}
+        {renderTabs()}
+        {renderTabContent()}
+        
+        {/* Spacer for bottom buttons */}
+        <View style={styles.bottomSpacer} />
       </ScrollView>
-    </View>
+      
+      {/* Fixed Action Buttons */}
+      {renderActionButtons()}
+      
+      {/* Floating Back Button */}
+      <TouchableOpacity 
+        style={styles.floatingBackButton}
+        onPress={onBack}
+        activeOpacity={0.8}
+      >
+        <LinearGradient
+          colors={['rgba(255,255,255,0.9)', 'rgba(255,255,255,0.7)']}
+          style={styles.floatingBackButtonGradient}
+        >
+          <Ionicons name="chevron-back" size={24} color={ModernDesignSystem.colors.neutral[700]} />
+        </LinearGradient>
+      </TouchableOpacity>
+    </SafeAreaView>
   );
 };
 
@@ -672,530 +1139,719 @@ export default ProductDetailScreen;
 const { width: screenWidth } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
-  // Header styles
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: ModernDesignSystem.spacing[20],
-    paddingVertical: ModernDesignSystem.spacing[16],
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-    borderBottomWidth: 1,
-    borderBottomColor: ModernDesignSystem.colors.neutral[200],
-    ...ModernDesignSystem.shadows.sm,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: ModernDesignSystem.borderRadius.lg,
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  backButtonText: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    fontWeight: '600',
-    color: ModernDesignSystem.colors.neutral[700],
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: ModernDesignSystem.spacing[8],
-  },
-  actionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: ModernDesignSystem.borderRadius.lg,
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  actionButtonText: {
-    fontSize: 18,
-  },
-
-  // Content styles
-  scrollView: {
+  container: {
     flex: 1,
+    backgroundColor: '#ffffff',
   },
-  scrollContent: {
-    paddingBottom: ModernDesignSystem.spacing[32],
-  },
-  productContent: {
-    flex: 1,
-  },
-
-  // Loading and error styles
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[600],
-    marginTop: ModernDesignSystem.spacing[16],
-    fontFamily: ModernDesignSystem.typography.fontFamily.sans,
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: ModernDesignSystem.spacing[32],
-  },
-  errorIcon: {
-    fontSize: 64,
-    marginBottom: ModernDesignSystem.spacing[24],
-  },
-  errorText: {
-    fontSize: ModernDesignSystem.typography.fontSize.xl,
-    fontWeight: '700',
-    color: ModernDesignSystem.colors.neutral[900],
-    marginBottom: ModernDesignSystem.spacing[24],
-  },
-
-  // Image styles
-  imageSection: {
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-    marginBottom: ModernDesignSystem.spacing[16],
-    ...ModernDesignSystem.shadows.md,
-  },
-  imageContainer: {
-    position: 'relative',
-  },
-  imageScroll: {
-    height: 350,
-  },
-  imageWrapper: {
-    width: screenWidth,
-    height: 350,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: ModernDesignSystem.colors.neutral[50],
-  },
-  imageInnerWrapper: {
-    width: screenWidth,
-    height: 350,
-    position: 'relative',
-  },
-  productImage: {
-    width: screenWidth,
-    height: 350,
-    resizeMode: 'contain',
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-  },
-  placeholderImage: {
-    width: screenWidth,
-    height: 350,
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: ModernDesignSystem.colors.neutral[200],
-  },
-  placeholderText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[500],
-    textAlign: 'center',
-  },
-  imageLoading: {
-    position: 'absolute',
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: screenWidth,
-    height: 350,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
-    zIndex: 1,
-  },
-  imageLoadingText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[500],
-    marginTop: ModernDesignSystem.spacing[8],
-  },
-  noImageContainer: {
+  animatedHeader: {
     position: 'absolute',
     top: 0,
     left: 0,
-    width: screenWidth,
-    height: 350,
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 2,
+    right: 0,
+    zIndex: 100,
+    height: 100,
+    paddingTop: Platform.OS === 'ios' ? 50 : 30,
   },
-  noImageIcon: {
-    fontSize: 64,
-    opacity: 0.5,
-  },
-  noImageText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[500],
-    marginTop: ModernDesignSystem.spacing[8],
-  },
-  imageOverlay: {
+  header: {
     position: 'absolute',
-    top: ModernDesignSystem.spacing[16],
-    right: ModernDesignSystem.spacing[16],
-    flexDirection: 'row',
-    gap: ModernDesignSystem.spacing[8],
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 100,
+    height: 100,
+    paddingTop: Platform.OS === 'ios' ? 50 : 30,
   },
-  overlayButton: {
+  headerBlur: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+  },
+  headerBackButton: {
     width: 40,
     height: 40,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
     borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
     justifyContent: 'center',
     alignItems: 'center',
-    ...ModernDesignSystem.shadows.sm,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  overlayIcon: {
-    fontSize: 18,
+  headerTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1e293b',
+    flex: 1,
+    marginHorizontal: 12,
   },
-  favoriteActive: {
-    color: ModernDesignSystem.colors.semantic.error[500],
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
   },
-  imageDots: {
+  headerActionButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  imageSection: {
+    height: 400,
+  },
+  imageBackground: {
+    flex: 1,
+  },
+  imageScroll: {
+    flex: 1,
+  },
+  imageWrapper: {
+    width: screenWidth,
+    height: 400,
+  },
+  imageBlur: {
+    flex: 1,
+  },
+  imageInnerWrapper: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  productImage: {
+    width: screenWidth,
+    height: 400,
+    resizeMode: 'contain',
+  },
+  imageLoadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+  },
+  imageLoadingText: {
+    fontSize: 14,
+    color: '#64748b',
+    marginTop: 12,
+  },
+  noImageGradient: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  noImageContainer: {
+    alignItems: 'center',
+  },
+  noImageText: {
+    fontSize: 16,
+    color: '#475569',
+    fontWeight: '600',
+    marginTop: 12,
+  },
+  noImageSubtext: {
+    fontSize: 14,
+    color: '#94a3b8',
+    marginTop: 4,
+  },
+  imageDotsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: ModernDesignSystem.spacing[12],
+    alignItems: 'center',
+    position: 'absolute',
+    bottom: 20,
+    left: 0,
+    right: 0,
   },
-  dot: {
+  imageDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: ModernDesignSystem.colors.neutral[300],
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
     marginHorizontal: 4,
   },
-  dotActive: {
-    backgroundColor: ModernDesignSystem.colors.primary[500],
-    width: 20,
+  imageDotActive: {
+    width: 24,
+    backgroundColor: '#ffffff',
   },
-
-  // Product info styles
-  productInfoSection: {
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-    padding: ModernDesignSystem.spacing[20],
-    marginBottom: ModernDesignSystem.spacing[16],
-    ...ModernDesignSystem.shadows.md,
+  imageOverlayButtons: {
+    position: 'absolute',
+    top: 20,
+    right: 20,
+    flexDirection: 'row',
+    gap: 8,
   },
-  productHeader: {
-    marginBottom: ModernDesignSystem.spacing[16],
+  overlayButton: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  titleContainer: {
+  overlayButtonGradient: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  productHeaderSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  headerGradient: {
+    borderRadius: 20,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  titleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: ModernDesignSystem.spacing[8],
+    marginBottom: 12,
+  },
+  titleContainer: {
+    flex: 1,
+  },
+  productBrand: {
+    fontSize: 14,
+    color: '#64748b',
+    fontWeight: '600',
+    marginBottom: 4,
   },
   productName: {
-    fontSize: 22,
-    color: ModernDesignSystem.colors.neutral[900],
+    fontSize: 24,
     fontWeight: '700',
-    flex: 1,
-    marginRight: ModernDesignSystem.spacing[12],
-    lineHeight: 28,
-    flexWrap: 'wrap',
+    color: '#1e293b',
+    lineHeight: 30,
   },
-  badgeContainer: {
+  priceBadge: {
+    backgroundColor: ModernDesignSystem.colors.primary[500],
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  priceBadgeText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  ratingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  starsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  ratingText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1e293b',
+  },
+  reviewCount: {
+    fontSize: 14,
+    color: '#64748b',
+  },
+  stockStatus: {
     alignItems: 'flex-end',
   },
-  stockBadge: {
-    backgroundColor: ModernDesignSystem.colors.semantic.success[500],
-    paddingHorizontal: ModernDesignSystem.spacing[8],
-    paddingVertical: ModernDesignSystem.spacing[4],
-    borderRadius: ModernDesignSystem.borderRadius.sm,
+  stockIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: '#10b981',
   },
-  stockBadgeLow: {
-    backgroundColor: ModernDesignSystem.colors.semantic.warning[500],
+  stockIndicatorLow: {
+    backgroundColor: '#f59e0b',
   },
-  stockBadgeOut: {
-    backgroundColor: ModernDesignSystem.colors.semantic.error[500],
+  stockIndicatorOut: {
+    backgroundColor: '#ef4444',
   },
   stockText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
     color: 'white',
+    fontSize: 12,
     fontWeight: '600',
+  },
+  priceSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  priceGradient: {
+    borderRadius: 16,
+    padding: 20,
   },
   priceRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: ModernDesignSystem.spacing[20],
-  },
-  priceContainer: {
-    flexDirection: 'column',
-  },
-  price: {
-    fontSize: ModernDesignSystem.typography.fontSize['3xl'],
-    color: ModernDesignSystem.colors.primary[500],
-    fontWeight: '900',
   },
   priceLabel: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[500],
-    marginTop: 2,
-  },
-  ratingContainer: {
-    alignItems: 'flex-end',
-  },
-  starsContainer: {
-    flexDirection: 'row',
-  },
-  ratingStars: {
     fontSize: 14,
-  },
-  ratingText: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[500],
-    marginLeft: 4,
-  },
-  reviewCount: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[500],
-  },
-  productMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: ModernDesignSystem.spacing[20],
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  metaIcon: {
-    fontSize: 20,
-    marginRight: ModernDesignSystem.spacing[8],
-  },
-  metaContent: {
-    flex: 1,
-  },
-  metaLabel: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[500],
-  },
-  metaValue: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[900],
+    color: '#64748b',
     fontWeight: '600',
   },
-
-  // Quantity selector
-  quantitySelector: {
-    marginBottom: ModernDesignSystem.spacing[32],
+  price: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: ModernDesignSystem.colors.primary[600],
+    marginTop: 4,
   },
-  quantityLabel: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    color: ModernDesignSystem.colors.neutral[900],
-    fontWeight: '700',
-    marginBottom: ModernDesignSystem.spacing[12],
+  priceSubtext: {
+    fontSize: 14,
+    color: '#94a3b8',
+    marginTop: 2,
   },
-  quantityControls: {
+  discountBadge: {
+    backgroundColor: '#10b981',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  discountText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  customizationSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+    marginBottom: 16,
   },
-  quantityButton: {
-    width: 40,
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1e293b',
+  },
+  customizationOptions: {
+    gap: 20,
+  },
+  optionGroup: {
+    gap: 12,
+  },
+  optionLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  sizeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  sizeButton: {
+    width: 50,
     height: 40,
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-    borderRadius: 20,
+    borderRadius: 12,
+    backgroundColor: '#f1f5f9',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: ModernDesignSystem.colors.neutral[300],
+    borderColor: 'transparent',
   },
-  quantityButtonText: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    color: ModernDesignSystem.colors.neutral[900],
-    fontWeight: '700',
+  sizeButtonSelected: {
+    backgroundColor: ModernDesignSystem.colors.primary[500],
+    borderColor: ModernDesignSystem.colors.primary[500],
+  },
+  sizeText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  sizeTextSelected: {
+    color: 'white',
+  },
+  colorGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  colorButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: 'transparent',
+  },
+  colorButtonSelected: {
+    borderColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  quantitySection: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  quantityContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  quantityButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
   quantityDisplay: {
     width: 60,
-    height: 40,
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-    borderRadius: 20,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#ffffff',
     justifyContent: 'center',
     alignItems: 'center',
-    marginHorizontal: ModernDesignSystem.spacing[8],
     borderWidth: 2,
-    borderColor: ModernDesignSystem.colors.neutral[300],
+    borderColor: '#e2e8f0',
   },
   quantityText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[900],
-    fontWeight: '700',
-  },
-
-  // Action buttons
-  actionButtons: {
-    flexDirection: 'row',
-    gap: ModernDesignSystem.spacing[16],
-  },
-  addToCartButton: {
-    flex: 1,
-    backgroundColor: ModernDesignSystem.colors.primary[500],
-    paddingVertical: ModernDesignSystem.spacing[16],
-    borderRadius: ModernDesignSystem.borderRadius.xl,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...ModernDesignSystem.shadows.md,
-  },
-  buyNowButton: {
-    flex: 1,
-    backgroundColor: ModernDesignSystem.colors.accent[500],
-    paddingVertical: ModernDesignSystem.spacing[16],
-    borderRadius: ModernDesignSystem.borderRadius.xl,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...ModernDesignSystem.shadows.md,
-  },
-  buttonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ModernDesignSystem.spacing[8],
-  },
-  buttonIcon: {
     fontSize: 18,
-  },
-  buttonText: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    color: 'white',
     fontWeight: '700',
+    color: '#1e293b',
+  },
+  quantityInfo: {
+    flex: 1,
+  },
+  quantityInfoText: {
+    fontSize: 14,
+    color: '#64748b',
+    fontStyle: 'italic',
+  },
+  actionButtonsSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    paddingBottom: Platform.OS === 'ios' ? 30 : 20,
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
+  buttonsContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  cartButton: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  buyButton: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  buttonGradient: {
+    paddingVertical: 18,
+    alignItems: 'center',
   },
   buttonDisabled: {
     opacity: 0.6,
   },
-
-  // Tabs
-  tabContainer: {
+  buttonContent: {
     flexDirection: 'row',
-    backgroundColor: ModernDesignSystem.colors.surface.default,
-    marginHorizontal: ModernDesignSystem.spacing[16],
-    marginBottom: ModernDesignSystem.spacing[8],
-    borderRadius: ModernDesignSystem.borderRadius.xl,
-    padding: ModernDesignSystem.spacing[4],
-    ...ModernDesignSystem.shadows.sm,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: ModernDesignSystem.spacing[12],
-    paddingHorizontal: ModernDesignSystem.spacing[16],
-    borderRadius: ModernDesignSystem.borderRadius.lg,
     alignItems: 'center',
+    gap: 8,
   },
-  tabActive: {
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  notifyContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  notifyText: {
+    fontSize: 14,
+    color: ModernDesignSystem.colors.primary[500],
+    fontWeight: '600',
+  },
+  tabsSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  tabsContainer: {
+    paddingRight: 20,
+  },
+  tabButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 20,
+    marginRight: 8,
+  },
+  tabButtonActive: {
     backgroundColor: ModernDesignSystem.colors.primary[500],
   },
   tabText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[600],
+    fontSize: 14,
     fontWeight: '600',
+    color: '#475569',
   },
   tabTextActive: {
     color: 'white',
   },
   tabContent: {
-    padding: ModernDesignSystem.spacing[20],
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    gap: 24,
   },
-  contentSection: {
-    marginBottom: ModernDesignSystem.spacing[32],
+  descriptionText: {
+    fontSize: 16,
+    color: '#475569',
+    lineHeight: 24,
   },
-  sectionTitle: {
-    fontSize: ModernDesignSystem.typography.fontSize.xl,
-    color: ModernDesignSystem.colors.neutral[900],
-    fontWeight: '700',
-    marginBottom: ModernDesignSystem.spacing[16],
-  },
-  description: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[700],
-    lineHeight: ModernDesignSystem.typography.lineHeight.relaxed,
-  },
-  featuresList: {
-    gap: ModernDesignSystem.spacing[12],
-  },
-  featureItem: {
+  readMoreButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+  },
+  readMoreText: {
+    fontSize: 14,
+    color: ModernDesignSystem.colors.primary[500],
+    fontWeight: '600',
+  },
+  featuresGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  featureCard: {
+    width: (screenWidth - 52) / 2,
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
   },
   featureIcon: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    color: ModernDesignSystem.colors.semantic.success[500],
-    fontWeight: '700',
-    marginRight: ModernDesignSystem.spacing[8],
-  },
-  featureText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[700],
-  },
-
-  // Reviews
-  reviewSummary: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: ModernDesignSystem.spacing[20],
+    marginBottom: 12,
   },
-  ratingSummary: {
+  featureLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1e293b',
+    textAlign: 'center',
+  },
+  reviewsSummary: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: ModernDesignSystem.spacing[20],
+    gap: 20,
+    padding: 20,
+    backgroundColor: '#f8fafc',
+    borderRadius: 20,
   },
-  ratingBig: {
-    fontSize: ModernDesignSystem.typography.fontSize['3xl'],
-    color: ModernDesignSystem.colors.neutral[900],
-    fontWeight: '900',
+  overallRating: {
+    fontSize: 48,
+    fontWeight: '800',
+    color: '#1e293b',
   },
-  starsBig: {
-    alignItems: 'center',
+  ratingDetails: {
+    flex: 1,
   },
-  ratingStarsBig: {
-    fontSize: 24,
+  starsLarge: {
+    flexDirection: 'row',
+    gap: 4,
+    marginBottom: 4,
   },
   totalReviews: {
-    fontSize: ModernDesignSystem.typography.fontSize.sm,
-    color: ModernDesignSystem.colors.neutral[500],
+    fontSize: 14,
+    color: '#64748b',
   },
   viewAllReviewsButton: {
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  viewAllReviewsGradient: {
+    paddingVertical: 16,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: ModernDesignSystem.colors.neutral[100],
-    padding: ModernDesignSystem.spacing[16],
-    borderRadius: ModernDesignSystem.borderRadius.lg,
-    borderWidth: 1,
-    borderColor: ModernDesignSystem.colors.neutral[200],
   },
   viewAllReviewsText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[900],
+    fontSize: 16,
     fontWeight: '600',
+    color: '#1e293b',
   },
-  arrowIcon: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    color: ModernDesignSystem.colors.primary[500],
-  },
-
-  // Shipping
-  shippingInfo: {
-    gap: ModernDesignSystem.spacing[20],
-  },
-  shippingItem: {
+  shippingCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: ModernDesignSystem.spacing[16],
+    gap: 16,
+    padding: 20,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
   },
   shippingIcon: {
-    fontSize: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  shippingContent: {
+  shippingInfo: {
     flex: 1,
   },
   shippingTitle: {
-    fontSize: ModernDesignSystem.typography.fontSize.lg,
-    color: ModernDesignSystem.colors.neutral[900],
+    fontSize: 16,
     fontWeight: '700',
+    color: '#1e293b',
+    marginBottom: 4,
   },
-  shippingText: {
-    fontSize: ModernDesignSystem.typography.fontSize.base,
-    color: ModernDesignSystem.colors.neutral[600],
+  shippingDetails: {
+    fontSize: 14,
+    color: '#64748b',
+  },
+  bottomSpacer: {
+    height: 120,
+  },
+  floatingBackButton: {
+    position: 'absolute',
+    top: Platform.OS === 'ios' ? 60 : 40,
+    left: 20,
+    zIndex: 101,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  floatingBackButtonGradient: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  loadingText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1e293b',
+    marginTop: 16,
+  },
+  loadingSubtext: {
+    fontSize: 14,
+    color: '#64748b',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#1e293b',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  errorMessage: {
+    fontSize: 16,
+    color: '#64748b',
+    textAlign: 'center',
+    lineHeight: 24,
+    marginBottom: 24,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: ModernDesignSystem.colors.primary[500],
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 12,
+    shadowColor: ModernDesignSystem.colors.primary[500],
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  backButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

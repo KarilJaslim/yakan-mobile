@@ -35,6 +35,7 @@ const CustomOrderDetailsScreen: React.FC<CustomOrderDetailsScreenProps> = ({
 }) => {
   const [order, setOrder] = useState<CustomOrderDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     loadOrderDetails();
@@ -84,6 +85,86 @@ const CustomOrderDetailsScreen: React.FC<CustomOrderDetailsScreenProps> = ({
       }
     };
     return configs[status] || configs.pending;
+  };
+
+  const handleAcceptPrice = async () => {
+    if (!order) return;
+    try {
+      setSubmitting(true);
+      const response = await customOrdersApi.acceptPrice(order.id);
+      if (response.data.success) {
+        Alert.alert('Success', 'You have accepted the quoted price.');
+        await loadOrderDetails();
+      } else {
+        Alert.alert('Error', response.data.message || 'Failed to accept price');
+      }
+    } catch (error: any) {
+      Alert.alert('Error', 'Failed to accept price. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRejectPrice = async () => {
+    if (!order) return;
+    Alert.alert(
+      'Reject Quoted Price',
+      'Are you sure you want to reject this quote? This may cancel or restart the custom order process.',
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Yes, Reject',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setSubmitting(true);
+              const response = await customOrdersApi.rejectPrice(order.id);
+              if (response.data.success) {
+                Alert.alert('Quote Rejected', 'Your decision has been sent to the team.');
+                await loadOrderDetails();
+              } else {
+                Alert.alert('Error', response.data.message || 'Failed to reject price');
+              }
+            } catch (error: any) {
+              Alert.alert('Error', 'Failed to reject price. Please try again.');
+            } finally {
+              setSubmitting(false);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleCancelOrder = async () => {
+    if (!order) return;
+    Alert.alert(
+      'Cancel Custom Order',
+      'Are you sure you want to cancel this custom order?',
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Yes, Cancel',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setSubmitting(true);
+              const response = await customOrdersApi.cancel(order.id);
+              if (response.data.success) {
+                Alert.alert('Order Cancelled', 'Your custom order has been cancelled.');
+                await loadOrderDetails();
+              } else {
+                Alert.alert('Error', response.data.message || 'Failed to cancel order');
+              }
+            } catch (error: any) {
+              Alert.alert('Error', 'Failed to cancel order. Please try again.');
+            } finally {
+              setSubmitting(false);
+            }
+          }
+        }
+      ]
+    );
   };
 
   const getPaymentStatusConfig = (status: string) => {
@@ -242,15 +323,41 @@ const CustomOrderDetailsScreen: React.FC<CustomOrderDetailsScreenProps> = ({
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Actions</Text>
           <View style={styles.actionsContainer}>
+            {/* Accept / Reject price when quoted and not yet paid/cancelled */}
+            {order.final_price && order.payment_status === 'pending' && order.status !== 'cancelled' && (
+              <>
+                <TouchableOpacity 
+                  style={[styles.actionButton, submitting && styles.disabledButton]}
+                  onPress={handleAcceptPrice}
+                  disabled={submitting}
+                >
+                  <Text style={styles.actionButtonText}>Accept Quoted Price</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={[styles.actionButton, styles.secondaryButton, submitting && styles.disabledButton]}
+                  onPress={handleRejectPrice}
+                  disabled={submitting}
+                >
+                  <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>
+                    Reject Quote
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {/* Direct payment when pending and not cancelled */}
             {order.payment_status === 'pending' && order.status !== 'cancelled' && (
               <TouchableOpacity 
-                style={styles.actionButton}
+                style={[styles.actionButton, submitting && styles.disabledButton]}
                 onPress={() => onPayment(order.id)}
+                disabled={submitting}
               >
                 <Text style={styles.actionButtonText}>Complete Payment</Text>
               </TouchableOpacity>
             )}
             
+            {/* Tracking when tracking number is present */}
             {order.tracking_number && (
               <TouchableOpacity 
                 style={[styles.actionButton, styles.secondaryButton]}
@@ -258,6 +365,19 @@ const CustomOrderDetailsScreen: React.FC<CustomOrderDetailsScreenProps> = ({
               >
                 <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>
                   Track Order
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {/* Cancel order while still pending / not cancelled */}
+            {order.status !== 'cancelled' && order.payment_status === 'pending' && (
+              <TouchableOpacity 
+                style={[styles.actionButton, styles.secondaryButton, styles.dangerButton, submitting && styles.disabledButton]}
+                onPress={handleCancelOrder}
+                disabled={submitting}
+              >
+                <Text style={[styles.actionButtonText, styles.secondaryButtonText]}>
+                  Cancel Custom Order
                 </Text>
               </TouchableOpacity>
             )}
@@ -511,18 +631,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   actionsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
   },
   actionButton: {
     backgroundColor: '#e74c3c',
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: '#e74c3c',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
   },
   secondaryButton: {
     backgroundColor: '#6c757d',
@@ -534,7 +651,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   secondaryButtonText: {
-    color: 'white',
+    color: '#e74c3c',
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  dangerButton: {
+    borderColor: '#ef4444',
   },
 });
 

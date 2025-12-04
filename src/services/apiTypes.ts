@@ -25,6 +25,7 @@ export interface Product {
   is_active?: boolean;
   discount_price?: number;
   discount_percentage?: number;
+  originalPrice?: number;
 }
 
 export interface ProductVariant {
