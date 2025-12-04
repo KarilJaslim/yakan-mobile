@@ -45,6 +45,21 @@ export const LazyCartScreen = lazy(() =>
   import('../components/CartScreen')
 );
 
+// Wrapper component for LazyCartScreen with props
+interface CartScreenWrapperProps {
+  onCheckout?: () => void;
+}
+
+export const CartScreenWrapper: React.FC<CartScreenWrapperProps> = ({ onCheckout }) => {
+  const LazyCartScreenComponent = React.lazy(() => import('../components/CartScreen'));
+  
+  return (
+    <React.Suspense fallback={<LoadingFallback message="Loading cart..." />}>
+      <LazyCartScreenComponent onCheckout={onCheckout} />
+    </React.Suspense>
+  );
+};
+
 export const LazyOrderScreen = lazy(() => 
   import('../components/OrderScreen')
 );

@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
   TextInput,
 } from 'react-native';
-import ModernDesignSystem from '../styles/ModernDesignSystem';
+import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 
 interface SandboxPaymentScreenProps {
   orderId: number;

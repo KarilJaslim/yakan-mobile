@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Product } from '../services/apiTypes';
 import api from '../services/api';
-import ModernDesignSystem from '../styles/ModernDesignSystem';
+import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 interface WishlistScreenProps {

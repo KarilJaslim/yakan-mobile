@@ -21,9 +21,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import QRCode from 'react-native-qrcode-svg';
 import { Product } from '../services/apiTypes';
 import api from '../services/api';
+import { cartApi } from '../services/apiEndpoints';
 import PaymentService, { PaymentMethod, SavedPaymentMethod, PaymentRequest } from '../services/PaymentService';
 import SandboxPaymentScreen from './SandboxPaymentScreen';
-import ModernDesignSystem from '../styles/ModernDesignSystem';
+import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 
 interface CartItem {
   id: number;
@@ -44,10 +45,41 @@ const { width: screenWidth } = Dimensions.get('window');
 const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
   onBack,
   onPaymentSuccess,
-  cartItems,
-  totalAmount
+  cartItems: propCartItems,
+  totalAmount: propTotalAmount
 }) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
+  const [cartItems, setCartItems] = useState<CartItem[]>(propCartItems || []);
+  const [totalAmount, setTotalAmount] = useState(propTotalAmount || 0);
+  const [loading, setLoading] = useState(false);
+
+  // Fetch cart data if not provided via props
+  useEffect(() => {
+    if (!propCartItems || propCartItems.length === 0) {
+      fetchCartData();
+    }
+  }, []);
+
+  const fetchCartData = async () => {
+    try {
+      setLoading(true);
+      const response = await cartApi.getCart();
+      const items = response.data.map((item: any) => ({
+        id: item.id,
+        product: item.product,
+        quantity: item.quantity,
+        price: item.price
+      }));
+      setCartItems(items);
+      const total = items.reduce((sum: number, item: CartItem) => sum + (item.price * item.quantity), 0);
+      setTotalAmount(total);
+    } catch (error) {
+      console.error('Failed to fetch cart data:', error);
+      Alert.alert('Error', 'Failed to load cart data');
+    } finally {
+      setLoading(false);
+    }
+  };
   const [savedPaymentMethods, setSavedPaymentMethods] = useState<SavedPaymentMethod[]>([]);
   const [customerInfo, setCustomerInfo] = useState({
     name: '',
@@ -68,7 +100,6 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
     expiry: '',
     cvv: ''
   });
-  const [loading, setLoading] = useState(false);
   const [processingPayment, setProcessingPayment] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentResponse, setPaymentResponse] = useState<any>(null);

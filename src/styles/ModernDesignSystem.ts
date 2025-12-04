@@ -13,7 +13,7 @@ export const ModernDesignSystem = {
       200: '#FECACA',
       300: '#FCA5A5',
       400: '#F87171',
-      500: '#DC2626', // Primary brand (matches yakan-ecommerce)
+      500: '#FF0000', // Primary brand (bright red for testing)
       600: '#B91C1C',
       700: '#991B1B',
       800: '#7F1D1D',
@@ -346,7 +346,7 @@ export const ModernStyles = StyleSheet.create({
   // Container styles
   container: {
     flex: 1,
-    backgroundColor: ModernDesignSystem.colors.neutral[50],
+    backgroundColor: ModernDesignSystem.colors.neutral[100], // Changed from neutral[50] to be more visible
   },
   containerDark: {
     flex: 1,

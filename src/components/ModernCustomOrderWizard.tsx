@@ -15,7 +15,8 @@ import {
   StatusBar
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { orderApi, Product, CustomOrder } from '../services/apiTypes';
+import { Product, CustomOrder } from '../services/apiTypes';
+import { customOrdersApi } from '../services/apiEndpoints';
 
 interface WizardStep {
   id: number;
@@ -132,7 +133,7 @@ const ModernCustomOrderWizard: React.FC<ModernCustomOrderWizardProps> = ({
       
       // Load products if not provided
       if (!selectedProduct) {
-        const productsResponse = await orderApi.getProducts();
+        const productsResponse = await customOrdersApi.getCustomOrderPatterns();
         if (productsResponse.data.success) {
           setProducts(productsResponse.data.data);
         }
@@ -351,7 +352,7 @@ const ModernCustomOrderWizard: React.FC<ModernCustomOrderWizardProps> = ({
         estimated_price: estimatedPrice
       };
 
-      const response = await orderApi.createCustomOrder(customOrderData);
+      const response = await customOrdersApi.createCustomOrder(customOrderData);
       
       if (response.data.success) {
         Alert.alert(
@@ -397,7 +398,7 @@ const ModernCustomOrderWizard: React.FC<ModernCustomOrderWizardProps> = ({
             </Text>
           </View>
           <Text style={[
-            styles.stepTitle,
+            styles.stepIndicatorTitle,
             currentStep === step.id && styles.activeStepTitle,
             currentStep > step.id && styles.completedStepTitle
           ]}>
@@ -957,7 +958,7 @@ const styles = StyleSheet.create({
   completedStepNumberText: {
     color: 'white',
   },
-  stepTitle: {
+  stepIndicatorTitle: {
     fontSize: 12,
     color: '#666',
     textAlign: 'center',
@@ -975,10 +976,10 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
   },
   stepTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
+    fontSize: 18,
+    fontWeight: '600',
     color: '#333',
-    marginBottom: 8,
+    marginBottom: 16,
   },
   stepDescription: {
     fontSize: 16,

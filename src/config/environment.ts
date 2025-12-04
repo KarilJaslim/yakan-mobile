@@ -146,6 +146,7 @@ class EnvironmentManager {
     const commonUrls = [
       'http://localhost:8000/api/v1',       // Better CORS support
       'http://127.0.0.1:8000/api/v1',
+      'http://192.168.254.113:8000/api/v1', // Current working IP
       'http://192.168.254.108:8000/api/v1',
       'http://192.168.254.107:8000/api/v1',
       'http://192.168.1.100:8000/api/v1',

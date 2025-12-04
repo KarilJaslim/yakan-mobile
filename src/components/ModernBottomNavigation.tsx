@@ -11,10 +11,9 @@ import {
   StyleSheet,
   Animated,
   Dimensions,
+  Platform,
 } from 'react-native';
-import { Colors } from '../theme/Colors';
-import { Typography } from '../theme/Typography';
-import { Spacing, BorderRadius, Shadows } from '../theme/Spacing';
+import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -48,24 +47,26 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
   const indicatorPosition = useRef(new Animated.Value(0)).current;
 
   React.useEffect(() => {
-    // Animate indicator position
+    // Animate indicator position with smooth spring
     const activeIndex = items.findIndex(item => item.key === activeTab);
     const tabWidth = screenWidth / items.length;
     const newPosition = activeIndex * tabWidth;
     
     Animated.spring(indicatorPosition, {
       toValue: newPosition,
-      tension: 300,
-      friction: 30,
+      tension: 200, // Reduced tension for smoother animation
+      friction: 25, // Adjusted friction
       useNativeDriver: false,
     }).start();
 
-    // Animate individual tabs
-    items.forEach(item => {
+    // Animate individual tabs with staggered timing
+    items.forEach((item, index) => {
+      const delay = index * 50; // Stagger animation
       Animated.spring(animValues[item.key], {
         toValue: item.key === activeTab ? 1 : 0,
         tension: 300,
         friction: 30,
+        delay,
         useNativeDriver: false,
       }).start();
     });
@@ -73,6 +74,10 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
 
   const handleTabPress = (tabKey: string) => {
     if (tabKey !== activeTab) {
+      // Add haptic feedback if available
+      if (Platform.OS === 'ios') {
+        // Haptic feedback could be added here
+      }
       onTabPress(tabKey);
     }
   };
@@ -85,36 +90,36 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
     // Animated styles
     const iconScale = animValue.interpolate({
       inputRange: [0, 1],
-      outputRange: [1, 1.2],
+      outputRange: [1, 1.15], // Slightly more pronounced scale
     });
 
     const iconColor = animValue.interpolate({
       inputRange: [0, 1],
-      outputRange: [Colors.neutral[500], Colors.primary[500]],
+      outputRange: [ModernDesignSystem.colors.neutral[500], ModernDesignSystem.colors.primary[500]],
     });
 
     const textColor = animValue.interpolate({
       inputRange: [0, 1],
-      outputRange: [Colors.neutral[500], Colors.primary[500]],
+      outputRange: [ModernDesignSystem.colors.neutral[500], ModernDesignSystem.colors.primary[500]],
     });
 
     return (
       <TouchableOpacity
         key={item.key}
-        style={styles.tab}
+        style={[ModernStyles.navigation, { height: 80, paddingTop: ModernDesignSystem.spacing[8] }]}
         onPress={() => handleTabPress(item.key)}
         activeOpacity={0.7}
       >
-        <View style={styles.tabContent}>
+        <View style={[ModernStyles.navigationItem, { gap: ModernDesignSystem.spacing[2], minHeight: 60 }]}>
           {/* Icon */}
-          <Animated.View style={[styles.iconContainer, { transform: [{ scale: iconScale }] }]}>
-            <Animated.Text style={[styles.icon, { color: iconColor }]}>
+          <Animated.View style={[{ position: 'relative', width: 24, height: 24, justifyContent: 'center', alignItems: 'center' }, { transform: [{ scale: iconScale }] }]}>
+            <Animated.Text style={[{ fontSize: 22, textAlign: 'center' }, { color: iconColor }]}>
               {isActive && item.activeIcon ? item.activeIcon : item.icon}
             </Animated.Text>
             {/* Cart Badge */}
             {item.key === 'cart' && cartCount > 0 && (
-              <View style={styles.cartBadge}>
-                <Text style={styles.cartBadgeText}>
+              <View style={[{ position: 'absolute', top: -6, right: -6, backgroundColor: ModernDesignSystem.colors.semantic.error[500], borderRadius: 10, minWidth: 18, height: 18, justifyContent: 'center', alignItems: 'center', paddingHorizontal: ModernDesignSystem.spacing[4], borderWidth: 2, borderColor: ModernDesignSystem.colors.surface.default }]}>
+                <Text style={[{ fontSize: ModernDesignSystem.typography.fontSize.xs, fontWeight: '600', color: '#FFFFFF' }]}>
                   {cartCount > 99 ? '99+' : cartCount}
                 </Text>
               </View>
@@ -122,7 +127,7 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
           </Animated.View>
 
           {/* Label */}
-          <Animated.Text style={[styles.label, { color: textColor }]}>
+          <Animated.Text style={[{ fontSize: screenWidth < 375 ? ModernDesignSystem.typography.fontSize.xs : ModernDesignSystem.typography.fontSize.sm, fontWeight: '600', textAlign: 'center', marginTop: ModernDesignSystem.spacing[2] }, { color: textColor }]}>
             {item.title}
           </Animated.Text>
         </View>
@@ -131,11 +136,10 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[ModernStyles.navigation, { position: 'absolute', bottom: 0, left: 0, right: 0, height: 80 }]}>
       {/* Animated Indicator */}
       <Animated.View
-        style={[
-          styles.indicator,
+        style={[{ position: 'absolute', top: 0, height: 3, backgroundColor: ModernDesignSystem.colors.primary[500], borderRadius: ModernDesignSystem.borderRadius.xs },
           {
             transform: [{ translateX: indicatorPosition }],
             width: screenWidth / items.length,
@@ -144,83 +148,11 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
       />
 
       {/* Navigation Items */}
-      <View style={styles.tabsContainer}>
+      <View style={[{ flex: 1, flexDirection: 'row', paddingTop: ModernDesignSystem.spacing[8] }]}>
         {items.map((item, index) => renderTab(item, index))}
       </View>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 80,
-    backgroundColor: Colors.surface.default,
-    borderTopWidth: 1,
-    borderTopColor: Colors.neutral[200],
-    ...Shadows.lg,
-  },
-  tabsContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    paddingTop: 8,
-  },
-  tab: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  tabContent: {
-    alignItems: 'center',
-    gap: 2,
-  },
-  iconContainer: {
-    position: 'relative',
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  icon: {
-    fontSize: 22,
-    textAlign: 'center',
-  },
-  label: {
-    ...Typography.caption,
-    fontSize: screenWidth < 375 ? 9 : 10,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  indicator: {
-    position: 'absolute',
-    top: 0,
-    height: 3,
-    backgroundColor: Colors.primary[500],
-    borderRadius: 2,
-  },
-  cartBadge: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    backgroundColor: Colors.ecommerce.discount,
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 2,
-    borderColor: Colors.surface.default,
-  },
-  cartBadgeText: {
-    ...Typography.badge,
-    fontSize: 8,
-    color: '#FFFFFF',
-  },
-});
 
 export default ModernBottomNavigation;

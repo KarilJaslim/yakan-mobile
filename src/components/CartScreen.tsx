@@ -28,7 +28,11 @@ interface CartItem {
   price: number;
 }
 
-const CartScreen: React.FC = () => {
+interface CartScreenProps {
+  onCheckout?: () => void;
+}
+
+const CartScreen: React.FC<CartScreenProps> = ({ onCheckout }) => {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
@@ -191,7 +195,9 @@ const CartScreen: React.FC = () => {
       return;
     }
     console.log('Proceeding to checkout with', cartItems.length, 'items');
-    setShowCheckout(true);
+    if (onCheckout) {
+      onCheckout();
+    }
   };
 
   const handleCheckoutBack = () => {
@@ -216,18 +222,6 @@ const CartScreen: React.FC = () => {
     loadCartItems(); // Reload cart to clear items
     Alert.alert('Success', 'Order completed successfully!');
   };
-
-  // Show checkout screen
-  if (showCheckout) {
-    return (
-      <EnhancedCheckoutScreen
-        onBack={handleCheckoutBack}
-        onPaymentSuccess={handleCheckoutSuccess}
-        cartItems={cartItems}
-        totalAmount={total}
-      />
-    );
-  }
 
 
   const renderCartItem = ({ item, index }: { item: CartItem; index: number }) => {

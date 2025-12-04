@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, TextInput, Alert, ActivityIndicator } from 'react-native';
-import { authApi } from '../services/apiTypes';
+import { authApi } from '../services/apiEndpoints';
 
 const ForgotPasswordScreen: React.FC<{ onBack: () => void; onSuccess: (email: string) => void }> = ({ 
   onBack, 

@@ -11,9 +11,8 @@ import {
   Animated,
   ActivityIndicator,
 } from 'react-native';
-// Note: Image picker functionality requires expo-image-picker
-// import * as ImagePicker from 'expo-image-picker';
-import { orderApi } from '../services/apiTypes';
+import * as ImagePicker from 'expo-image-picker';
+import { customOrdersApi } from '../services/apiEndpoints';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -69,13 +68,13 @@ const FileUploadComponent: React.FC<FileUploadComponentProps> = ({
     return true;
   };
 
-  const handleImagePickerResponse = (response: ImagePickerResponse) => {
-    if (response.didCancel || response.errorMessage) {
+  const handleImagePickerResponse = (result: ImagePicker.ImagePickerResult) => {
+    if (result.canceled) {
       return;
     }
 
-    if (response.assets && response.assets[0]) {
-      const asset = response.assets[0];
+    if (result.assets && result.assets[0]) {
+      const asset = result.assets[0];
       const file = {
         uri: asset.uri || '',
         name: asset.fileName || `image_${Date.now()}.${asset.type?.split('/')[1] || 'jpg'}`,
@@ -89,28 +88,30 @@ const FileUploadComponent: React.FC<FileUploadComponentProps> = ({
     }
   };
 
-  const launchImagePicker = () => {
+  const launchImagePicker = async () => {
     const options = {
-      mediaType: 'mixed' as MediaType,
+      mediaType: 'mixed' as ImagePicker.MediaType,
       includeBase64: false,
       maxHeight: 2000,
       maxWidth: 2000,
       quality: 0.8,
     };
 
-    launchImageLibrary(options, handleImagePickerResponse);
+    const result = await ImagePicker.launchImageLibraryAsync(options);
+    handleImagePickerResponse(result);
   };
 
-  const launchCamera = () => {
+  const launchCamera = async () => {
     const options = {
-      mediaType: 'photo' as MediaType,
+      mediaType: 'photo' as ImagePicker.MediaType,
       includeBase64: false,
       maxHeight: 2000,
       maxWidth: 2000,
       quality: 0.8,
     };
 
-    launchCamera(options, handleImagePickerResponse);
+    const result = await ImagePicker.launchCameraAsync(options);
+    handleImagePickerResponse(result);
   };
 
   const uploadFile = async (file: UploadedFile) => {
@@ -137,7 +138,7 @@ const FileUploadComponent: React.FC<FileUploadComponentProps> = ({
         });
       }, 200);
 
-      const response = await orderApi.uploadDesign(file as any);
+      const response = await customOrdersApi.uploadCustomOrderImage(1, file as any);
       
       clearInterval(progressInterval);
       setUploadProgress(100);

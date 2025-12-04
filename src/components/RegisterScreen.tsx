@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
-import api from '../services/api';
-import { setAuthToken } from '../services/api';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { useAuth } from '../contexts/AuthContext';
 
-interface RegisterScreenProps {
-  onRegister: (user: any, token: string) => void;
-  onSwitchToLogin: () => void;
-}
+const RegisterScreen = ({ onRegister, onSwitchToLogin }: { onRegister: (user: any, token: string) => void, onSwitchToLogin: () => void }) => {
+  const { register, user, token } = useAuth();
 
-const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegister, onSwitchToLogin }) => {
+  console.log('RegisterScreen props:', { onRegister: typeof onRegister, onSwitchToLogin: typeof onSwitchToLogin });
+
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [middleInitial, setMiddleInitial] = useState('');
@@ -18,204 +16,113 @@ const RegisterScreen: React.FC<RegisterScreenProps> = ({ onRegister, onSwitchToL
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
-    if (!firstName || !lastName || !email || !password || !passwordConfirmation) {
-      Alert.alert('Error', 'Please fill in all required fields');
-      return;
+    if (!firstName.trim() || !lastName.trim() || !email.trim() || !password.trim() || !passwordConfirmation.trim()) {
+      return Alert.alert('Error', 'Please fill in all required fields');
     }
-
-    if (password !== passwordConfirmation) {
-      Alert.alert('Error', 'Passwords do not match');
-      return;
-    }
-
-    if (password.length < 8) {
-      Alert.alert('Error', 'Password must be at least 8 characters');
-      return;
-    }
+    if (password !== passwordConfirmation) return Alert.alert('Error', 'Passwords do not match');
+    if (password.length < 8) return Alert.alert('Error', 'Password must be at least 8 characters');
 
     setLoading(true);
     try {
-      const response = await api.post('/register', {
-        first_name: firstName,
-        last_name: lastName,
-        middle_initial: middleInitial,
-        email: email,
-        password: password,
-        password_confirmation: passwordConfirmation
+      const success = await register({ 
+        firstName: firstName.trim(), 
+        middleInitial: middleInitial.trim(), 
+        lastName: lastName.trim(), 
+        email: email.trim(), 
+        password, 
+        passwordConfirmation 
       });
       
-      if (response.data.success) {
-        const { user, token } = response.data.data;
-        // Set the auth token for future requests (async)
-        await setAuthToken(token);
-        onRegister(user, token);
-      } else {
-        Alert.alert('Error', 'Registration failed');
+      if (success) {
+        Alert.alert('Success', 'Account created successfully');
+        console.log('About to call onRegister:', { onRegister: typeof onRegister, user, token });
+        // Use a small delay to ensure AuthContext state is updated
+        setTimeout(() => {
+          if (typeof onRegister === 'function') {
+            onRegister(user, token || '');
+          } else {
+            console.error('onRegister is not a function:', onRegister);
+          }
+        }, 100);
       }
-    } catch (error: any) {
-      if (error.response?.data?.errors) {
-        const errorMessages = Object.values(error.response.data.errors).flat();
-        Alert.alert('Error', errorMessages.join(', '));
-      } else {
-        Alert.alert('Error', error.response?.data?.message || 'Registration failed');
-      }
+    } catch (err) {
+      console.error('Registration failed:', err);
+      Alert.alert('Registration Failed', 'Unable to connect to server.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.title}>Create Account</Text>
-      <Text style={styles.subtitle}>Join us today</Text>
-      
-      <View style={styles.content}>
-        <View style={styles.nameRow}>
-          <TextInput
-            style={[styles.input, styles.nameInput]}
-            placeholder="First Name *"
-            value={firstName}
-            onChangeText={setFirstName}
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#800000' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 32, fontWeight: 'bold', color: 'white', marginBottom: 16 }}>Create Account</Text>
+        <View style={{ backgroundColor: 'white', borderRadius: 16, padding: 16 }}>
+          <View style={styles.nameRow}>
+            <TextInput 
+              style={[styles.input, styles.nameInput]} 
+              placeholder="First Name" 
+              value={firstName} 
+              onChangeText={setFirstName}
+            />
+            <TextInput 
+              style={[styles.input, styles.middleInput]} 
+              placeholder="MI" 
+              value={middleInitial} 
+              onChangeText={text => setMiddleInitial(text.toUpperCase())} 
+              maxLength={2}
+            />
+            <TextInput 
+              style={[styles.input, styles.nameInput]} 
+              placeholder="Last Name" 
+              value={lastName} 
+              onChangeText={setLastName}
+            />
+          </View>
+
+          <TextInput 
+            placeholder="Email" 
+            value={email} 
+            onChangeText={setEmail} 
+            keyboardType="email-address" 
+            autoCapitalize="none" 
+            style={styles.input} 
           />
-          
-          <TextInput
-            style={[styles.input, styles.middleInput]}
-            placeholder="MI"
-            value={middleInitial}
-            onChangeText={(text) => setMiddleInitial(text.toUpperCase())}
-            maxLength={2}
+          <TextInput 
+            placeholder="Password" 
+            value={password} 
+            onChangeText={setPassword} 
+            secureTextEntry 
+            style={styles.input} 
           />
-          
-          <TextInput
-            style={[styles.input, styles.nameInput]}
-            placeholder="Last Name *"
-            value={lastName}
-            onChangeText={setLastName}
+          <TextInput 
+            placeholder="Confirm Password" 
+            value={passwordConfirmation} 
+            onChangeText={setPasswordConfirmation} 
+            secureTextEntry 
+            style={styles.input} 
           />
+
+          <TouchableOpacity onPress={handleRegister} style={styles.button} disabled={loading}>
+            {loading ? <ActivityIndicator color="white" /> : <Text style={styles.buttonText}>Create Account</Text>}
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={onSwitchToLogin} style={{ marginTop: 12 }}>
+            <Text style={{ color: '#800000', textAlign: 'center', fontWeight: '600' }}>Already have an account? Sign In</Text>
+          </TouchableOpacity>
         </View>
-        
-        <TextInput
-          style={styles.input}
-          placeholder="Email *"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        
-        <TextInput
-          style={styles.input}
-          placeholder="Password *"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-        
-        <TextInput
-          style={styles.input}
-          placeholder="Confirm Password *"
-          value={passwordConfirmation}
-          onChangeText={setPasswordConfirmation}
-          secureTextEntry
-        />
-        
-        <TouchableOpacity 
-          style={[styles.button, loading && styles.buttonDisabled]}
-          onPress={handleRegister}
-          disabled={loading}
-        >
-          <Text style={styles.buttonText}>
-            {loading ? 'Creating Account...' : 'Create Account'}
-          </Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity onPress={onSwitchToLogin}>
-          <Text style={styles.switchButtonText}>Already have an account? Login</Text>
-        </TouchableOpacity>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#e74c3c',
-  },
-  content: {
-    flex: 1,
-    padding: 32,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: 'white',
-    textAlign: 'center',
-    marginBottom: 32,
-  },
-  input: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    fontSize: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-  },
-  nameRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 15,
-  },
-  nameInput: {
-    flex: 1,
-    marginHorizontal: 5,
-  },
-  middleInput: {
-    flex: 1,
-  },
-  button: {
-    backgroundColor: 'white',
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-    marginTop: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  buttonText: {
-    color: '#e74c3c',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  switchButton: {
-    backgroundColor: 'transparent',
-    paddingVertical: 12,
-    borderRadius: 16,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.8)',
-    marginTop: 16,
-  },
-  switchButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: 16,
-    color: 'rgba(255, 255, 255, 0.8)',
-    textAlign: 'center',
-    marginBottom: 32,
-  },
-  buttonDisabled: {
-    backgroundColor: '#ccc',
-  },
+  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 12, marginBottom: 16 },
+  nameRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15 },
+  nameInput: { flex: 1, marginHorizontal: 2 },
+  middleInput: { flex: 0.3, marginHorizontal: 2 },
+  button: { backgroundColor: '#800000', padding: 16, borderRadius: 12, alignItems: 'center' },
+  buttonText: { color: 'white', fontWeight: '700', fontSize: 16 },
 });
 
 export default RegisterScreen;

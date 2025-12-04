@@ -15,11 +15,14 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createSafeTouchableProps } from '../utils/TouchEventManager';
+import LoginScreen from '../components/LoginScreenModern';
+import RegisterScreen from '../components/RegisterScreen';
+import WishlistScreen from './WishlistScreen';
+import LazyWrapper from '../utils/LazyLoading';
+import CustomOrderScreen from './CustomOrderScreen';
 import { 
-  LazyLoginScreen, 
-  LazyRegisterScreen, 
   LazyProductCatalogScreen, 
-  LazyCartScreen, 
+  CartScreenWrapper, 
   LazyOrderScreen, 
   LazyCustomOrderScreen, 
   LazyCustomOrderWizardScreen,
@@ -28,21 +31,19 @@ import {
   LazyProductDetailScreen,
   ScreenPreloader
 } from '../utils/LazyLoading';
-import WishlistScreen from './WishlistScreen';
-import LazyWrapper from '../utils/LazyLoading';
-import CustomOrderScreen from './CustomOrderScreen';
 import { PerformanceManager } from '../utils/Performance';
-import { clearAuthToken, setAuthToken, initializeApi } from '../services/api';
+import { clearAuthToken, setAuthToken } from '../services/api';
 import { authApi } from '../services/apiEndpoints';
 import ErrorBoundary from './ErrorBoundary';
 import ErrorHandler from '../utils/ErrorHandler';
 import EnvironmentManager from '../config/environment';
 import ModernBottomNavigation from './ModernBottomNavigation';
 import { ModernDesignSystem, ModernStyles } from '../styles/ModernDesignSystem';
+import EnhancedCheckoutScreen from './EnhancedCheckoutScreen';
 import SimpleCustomOrderWizard from './SimpleCustomOrderWizard';
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(true); // Temporarily set to true
+  const [isAuthenticated, setIsAuthenticated] = useState(true); // Temporarily true for testing
   const [isLogin, setIsLogin] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [currentScreen, setCurrentScreen] = useState('products');
@@ -94,11 +95,10 @@ function App() {
         // Setup global error handlers
         ErrorHandler.setupGlobalErrorHandlers();
         
-        // Initialize API with automatic URL detection
-        await initializeApi();
+        // API is already initialized through imports
         
-        // Check authentication status - TEMPORARILY DISABLED to reduce load
-        // await checkAuthStatus();
+        // Check authentication status
+        await checkAuthStatus();
         
         // Preload critical screens for better performance
         // ScreenPreloader.preloadCriticalScreens(); // Disabled to reduce load
@@ -260,8 +260,25 @@ function App() {
         );
       case 'cart':
         return (
+          <CartScreenWrapper 
+            onCheckout={() => {
+              console.log('Navigate to checkout');
+              setCurrentScreen('checkout');
+            }}
+          />
+        );
+      case 'checkout':
+        return (
           <LazyWrapper>
-            <LazyCartScreen />
+            <EnhancedCheckoutScreen 
+              onBack={() => setCurrentScreen('cart')}
+              onPaymentSuccess={(orderId) => {
+                console.log('Payment successful:', orderId);
+                setCurrentScreen('cart');
+              }}
+              cartItems={[]} // Will be fetched inside component
+              totalAmount={0} // Will be calculated inside component
+            />
           </LazyWrapper>
         );
       case 'orders':
@@ -337,6 +354,10 @@ function App() {
               productId={selectedProductId}
               onBack={() => setCurrentScreen('products')}
               onAddToCart={() => setCartCount(prev => prev + 1)}
+              onBuyNow={(productId) => {
+                setCartCount(prev => prev + 1);
+                setCurrentScreen('cart');
+              }}
               onCheckout={() => {
                 setCurrentScreen('cart');
               }}
@@ -501,15 +522,14 @@ function App() {
           </View>
           {isLogin ? (
             <LazyWrapper>
-              <LazyLoginScreen 
+              <LoginScreen 
                 onLogin={handleLogin} 
                 onSwitchToRegister={switchToRegister} 
               />
             </LazyWrapper>
           ) : (
             <LazyWrapper>
-              <LazyRegisterScreen 
-                onRegister={handleRegister} 
+              <RegisterScreen 
                 onSwitchToLogin={switchToLogin} 
               />
             </LazyWrapper>
@@ -618,6 +638,7 @@ const styles = StyleSheet.create({
   // Content styles
   content: {
     flex: 1,
+    paddingBottom: 80, // Make room for bottom navigation
   },
 
   // Navigation styles
