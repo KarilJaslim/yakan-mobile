@@ -17,16 +17,32 @@
     "assetBundlePatterns": [
       "**/*"
     ],
+    "scheme": "yakanmobile",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.yakanmobile"
+      "bundleIdentifier": "com.anonymous.yakanmobile",
+      "associatedDomains": [
+        "applinks:yakanmobile.com"
+      ]
     },
     "android": {
       "package": "com.anonymous.yakanmobile",
       "versionCode": 1,
       "softwareKeyboardLayoutMode": "resize",
       "supportsTablet": true,
-      "usesCleartextTraffic": true
+      "usesCleartextTraffic": true,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": {
+            "scheme": "yakanmobile"
+          },
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"

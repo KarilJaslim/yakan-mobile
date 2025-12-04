@@ -5,7 +5,6 @@ import { useAuth } from '../contexts/AuthContext';
 const RegisterScreen = ({ onRegister, onSwitchToLogin }: { onRegister: (user: any, token: string) => void, onSwitchToLogin: () => void }) => {
   const { register, user, token } = useAuth();
 
-  console.log('RegisterScreen props:', { onRegister: typeof onRegister, onSwitchToLogin: typeof onSwitchToLogin });
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -35,13 +34,9 @@ const RegisterScreen = ({ onRegister, onSwitchToLogin }: { onRegister: (user: an
       
       if (success) {
         Alert.alert('Success', 'Account created successfully');
-        console.log('About to call onRegister:', { onRegister: typeof onRegister, user, token });
-        // Use a small delay to ensure AuthContext state is updated
         setTimeout(() => {
           if (typeof onRegister === 'function') {
             onRegister(user, token || '');
-          } else {
-            console.error('onRegister is not a function:', onRegister);
           }
         }, 100);
       }

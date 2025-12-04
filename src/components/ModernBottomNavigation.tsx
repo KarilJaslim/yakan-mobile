@@ -38,7 +38,7 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
   cartCount = 0,
 }) => {
   const [animValues] = useState(
-    items.reduce((acc, item) => {
+    (items || []).reduce((acc, item) => {
       acc[item.key] = new Animated.Value(item.key === activeTab ? 1 : 0);
       return acc;
     }, {} as Record<string, Animated.Value>)
@@ -47,6 +47,8 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
   const indicatorPosition = useRef(new Animated.Value(0)).current;
 
   React.useEffect(() => {
+    if (!items || items.length === 0) return;
+    
     // Animate indicator position with smooth spring
     const activeIndex = items.findIndex(item => item.key === activeTab);
     const tabWidth = screenWidth / items.length;
@@ -83,6 +85,8 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
   };
 
   const renderTab = (item: NavItem, index: number) => {
+    if (!items || items.length === 0) return null;
+    
     const isActive = item.key === activeTab;
     const animValue = animValues[item.key];
     const tabWidth = screenWidth / items.length;
@@ -138,18 +142,20 @@ const ModernBottomNavigation: React.FC<ModernBottomNavigationProps> = ({
   return (
     <View style={[ModernStyles.navigation, { position: 'absolute', bottom: 0, left: 0, right: 0, height: 80 }]}>
       {/* Animated Indicator */}
-      <Animated.View
-        style={[{ position: 'absolute', top: 0, height: 3, backgroundColor: ModernDesignSystem.colors.primary[500], borderRadius: ModernDesignSystem.borderRadius.xs },
-          {
-            transform: [{ translateX: indicatorPosition }],
-            width: screenWidth / items.length,
-          },
-        ]}
-      />
+      {items && items.length > 0 && (
+        <Animated.View
+          style={[{ position: 'absolute', top: 0, height: 3, backgroundColor: ModernDesignSystem.colors.primary[500], borderRadius: ModernDesignSystem.borderRadius.xs },
+            {
+              transform: [{ translateX: indicatorPosition }],
+              width: screenWidth / items.length,
+            },
+          ]}
+        />
+      )}
 
       {/* Navigation Items */}
       <View style={[{ flex: 1, flexDirection: 'row', paddingTop: ModernDesignSystem.spacing[8] }]}>
-        {items.map((item, index) => renderTab(item, index))}
+        {(items || []).map((item, index) => renderTab(item, index))}
       </View>
     </View>
   );

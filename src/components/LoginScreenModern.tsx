@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, Alert, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
+import { Button, Input, Card } from './ui';
+import ModernDesignSystem from '../styles/ModernDesignSystem';
 
 const LoginScreen = ({ onLogin, onSwitchToRegister }: { onLogin: (user: any, token: string) => void, onSwitchToRegister: () => void }) => {
   const { login, user, token } = useAuth();
 
-  console.log('LoginScreen props:', { onLogin: typeof onLogin, onLogin: onLogin, onSwitchToRegister: typeof onSwitchToRegister });
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,21 +19,16 @@ const LoginScreen = ({ onLogin, onSwitchToRegister }: { onLogin: (user: any, tok
 
     setLoading(true);
     try {
-      const success = await login(email, password);
-      if (success) {
+      const result = await login(email, password);
+      if (result.success) {
         Alert.alert('Success', 'Logged in successfully');
-        console.log('About to call onLogin:', { onLogin: typeof onLogin, user, token });
-        // Use a small delay to ensure AuthContext state is updated
         setTimeout(() => {
           if (typeof onLogin === 'function') {
             onLogin(user, token || '');
-          } else {
-            console.error('onLogin is not a function:', onLogin);
           }
         }, 100);
       }
     } catch (err) {
-      console.error('Login failed:', err);
       Alert.alert('Login Failed', 'Unable to connect to server.');
     } finally {
       setLoading(false);
@@ -40,30 +36,86 @@ const LoginScreen = ({ onLogin, onSwitchToRegister }: { onLogin: (user: any, tok
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#800000' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
-        <Text style={{ fontSize: 32, fontWeight: 'bold', color: 'white', marginBottom: 16 }}>Welcome Back</Text>
-        <View style={{ backgroundColor: 'white', borderRadius: 16, padding: 16 }}>
-          <TextInput placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={styles.input} />
-          <TextInput placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry style={styles.input} />
-
-          <TouchableOpacity onPress={handleLogin} style={styles.button} disabled={loading}>
-            {loading ? <ActivityIndicator color="white" /> : <Text style={styles.buttonText}>Sign In</Text>}
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={onSwitchToRegister} style={{ marginTop: 12 }}>
-            <Text style={{ color: '#800000', textAlign: 'center', fontWeight: '600' }}>Create Account</Text>
-          </TouchableOpacity>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: ModernDesignSystem.colors.primary[700] }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: ModernDesignSystem.spacing[24], justifyContent: 'center' }}>
+        <View style={{ alignItems: 'center', marginBottom: ModernDesignSystem.spacing[40] }}>
+          <View style={{
+            width: 80,
+            height: 80,
+            borderRadius: 40,
+            backgroundColor: ModernDesignSystem.colors.surface.default,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginBottom: ModernDesignSystem.spacing[12],
+            ...ModernDesignSystem.shadows.lg
+          }}>
+            <Text style={{
+              fontSize: ModernDesignSystem.typography.fontSize['4xl'],
+              fontWeight: '700' as const,
+              color: ModernDesignSystem.colors.primary[700],
+              fontFamily: Platform.OS === 'ios' ? 'Avenir-Heavy' : 'Roboto-Bold',
+            }}>Y</Text>
+          </View>
+          <Text style={{
+            fontSize: ModernDesignSystem.typography.fontSize['2xl'],
+            fontWeight: '600' as const,
+            color: ModernDesignSystem.colors.surface.default,
+            letterSpacing: 2,
+          }}>Yakan</Text>
         </View>
+
+        <Text style={{
+          fontSize: ModernDesignSystem.typography.fontSize['3xl'],
+          fontWeight: '700' as const,
+          color: ModernDesignSystem.colors.surface.default,
+          marginBottom: ModernDesignSystem.spacing[8],
+          textAlign: 'center',
+        }}>Welcome Back</Text>
+        <Text style={{
+          fontSize: ModernDesignSystem.typography.fontSize.base,
+          color: 'rgba(255, 255, 255, 0.8)',
+          marginBottom: ModernDesignSystem.spacing[32],
+          textAlign: 'center',
+        }}>Sign in to continue to your account</Text>
+
+        <Card variant="elevated" padding={ModernDesignSystem.spacing[24]}>
+          <View style={{ marginBottom: ModernDesignSystem.spacing[20] }}>
+            <Input
+              placeholder="Email"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+          </View>
+          
+          <View style={{ marginBottom: ModernDesignSystem.spacing[20] }}>
+            <Input
+              placeholder="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+            />
+          </View>
+
+          <Button
+            title="Sign In"
+            onPress={handleLogin}
+            loading={loading}
+            disabled={loading}
+            style={{ marginTop: ModernDesignSystem.spacing[8] }}
+          />
+
+          <TouchableOpacity onPress={onSwitchToRegister} style={{ marginTop: ModernDesignSystem.spacing[20], alignItems: 'center' }}>
+            <Text style={{ color: ModernDesignSystem.colors.neutral[600], fontSize: ModernDesignSystem.typography.fontSize.sm }}>
+              Don't have an account? <Text style={{ color: ModernDesignSystem.colors.primary[700], fontWeight: '600' as const }}>Create Account</Text>
+            </Text>
+          </TouchableOpacity>
+        </Card>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
-const styles = StyleSheet.create({
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 12, marginBottom: 16 },
-  button: { backgroundColor: '#800000', padding: 16, borderRadius: 12, alignItems: 'center' },
-  buttonText: { color: 'white', fontWeight: '700', fontSize: 16 },
-});
 
 export default LoginScreen;

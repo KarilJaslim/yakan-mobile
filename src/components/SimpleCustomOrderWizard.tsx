@@ -11,7 +11,9 @@ import {
   TouchableHighlight,
   Animated,
   KeyboardAvoidingView,
-  Platform
+  Platform,
+  Image,
+  FlatList
 } from 'react-native';
 import api from '../services/api';
 
@@ -22,6 +24,72 @@ interface SimpleCustomOrderWizardProps {
 
 const { width: screenWidth } = Dimensions.get('window');
 
+// Mock pattern data for Step 1
+const mockPatterns = [
+  {
+    id: 'diamond',
+    name: 'Geometric Diamond',
+    description: 'Traditional diamond pattern symbolizing strength and unity',
+    image: 'https://picsum.photos/seed/diamond/200/200.jpg',
+    colors: ['#dc2626', '#ea580c', '#f59e0b'],
+    difficulty: 'easy'
+  },
+  {
+    id: 'wave',
+    name: 'Ocean Wave',
+    description: 'Flowing wave design representing the ocean\'s rhythm',
+    image: 'https://picsum.photos/seed/wave/200/200.jpg',
+    colors: ['#0284c7', '#0ea5e9', '#38bdf8'],
+    difficulty: 'medium'
+  },
+  {
+    id: 'spiral',
+    name: 'Sacred Spiral',
+    description: 'Circular spiral motif representing eternity and continuity',
+    image: 'https://picsum.photos/seed/spiral/200/200.jpg',
+    colors: ['#7c3aed', '#8b5cf6', '#a78bfa'],
+    difficulty: 'hard'
+  },
+  {
+    id: 'flower',
+    name: 'Tropical Flower',
+    description: 'Exotic flower pattern inspired by Yakan flora',
+    image: 'https://picsum.photos/seed/flower/200/200.jpg',
+    colors: ['#dc2626', '#f59e0b', '#10b981'],
+    difficulty: 'medium'
+  },
+  {
+    id: 'zigzag',
+    name: 'Lightning Zigzag',
+    description: 'Dynamic zigzag pattern representing energy and power',
+    image: 'https://picsum.photos/seed/zigzag/200/200.jpg',
+    colors: ['#1f2937', '#6b7280', '#d1d5db'],
+    difficulty: 'easy'
+  },
+  {
+    id: 'star',
+    name: 'Morning Star',
+    description: 'Eight-pointed star pattern symbolizing guidance',
+    image: 'https://picsum.photos/seed/star/200/200.jpg',
+    colors: ['#fbbf24', '#f59e0b', '#d97706'],
+    difficulty: 'medium'
+  }
+];
+
+// Mock color data for Step 2
+const mockColors = [
+  { name: 'Crimson Red', hex: '#DC143C' },
+  { name: 'Royal Blue', hex: '#4169E1' },
+  { name: 'Forest Green', hex: '#228B22' },
+  { name: 'Sunset Orange', hex: '#FF6347' },
+  { name: 'Royal Purple', hex: '#7851A9' },
+  { name: 'Golden Yellow', hex: '#FFD700' },
+  { name: 'Deep Black', hex: '#000000' },
+  { name: 'Pure White', hex: '#FFFFFF' },
+  { name: 'Silver Gray', hex: '#C0C0C0' },
+  { name: 'Brown Earth', hex: '#8B4513' }
+];
+
 const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
   onBack,
   onSubmit
@@ -30,61 +98,58 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(1));
   const [focusedField, setFocusedField] = useState<string>('');
+  const [selectedPattern, setSelectedPattern] = useState<any>(null);
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
   
   const [orderData, setOrderData] = useState({
-    productType: '',
-    category: '',
-    quantity: '1',
-    specifications: '',
+    // Step 1: Pattern Selection
+    pattern: null as any,
+    customPatternDescription: '',
+    
+    // Step 2: Color Customization  
     primaryColor: '',
     secondaryColor: '',
-    size: '',
-    material: '',
-    specialInstructions: '',
+    accentColor: '',
+    colorCustomizationNotes: '',
+    
+    // Step 3: Details & Address
     name: '',
     email: '',
     phone: '',
     deliveryAddress: '',
-    budgetRange: ''
+    quantity: '1',
+    size: '',
+    material: '',
+    specialInstructions: '',
+    budgetRange: '',
+    urgentDelivery: false
   });
 
-  const updateOrderData = (field: string, value: string) => {
+  const updateOrderData = (field: string, value: string | any) => {
     setOrderData(prev => ({ ...prev, [field]: value }));
   };
 
   const validateCurrentStep = () => {
-    console.log('=== Validating step', currentStep, '===');
     switch (currentStep) {
       case 1:
-        console.log('Step 1 validation - productType:', orderData.productType, 'category:', orderData.category);
-        if (!orderData.productType && !orderData.category) {
-          Alert.alert('Validation Error', 'Please enter product type or category');
+        if (!orderData.pattern && !orderData.customPatternDescription) {
+          Alert.alert('Validation Error', 'Please select a pattern or describe your custom pattern');
           return false;
         }
         break;
       case 2:
-        console.log('Step 2 validation - primaryColor:', orderData.primaryColor);
         if (!orderData.primaryColor) {
-          Alert.alert('Validation Error', 'Please select primary color');
+          Alert.alert('Validation Error', 'Please select a primary color');
           return false;
         }
         break;
       case 3:
-        console.log('Step 3 validation - size:', orderData.size);
-        if (!orderData.size) {
-          Alert.alert('Validation Error', 'Please enter size');
-          return false;
-        }
-        break;
-      case 4:
-        console.log('Step 4 validation - name:', orderData.name, 'email:', orderData.email, 'phone:', orderData.phone);
-        if (!orderData.name || !orderData.email || !orderData.phone) {
-          Alert.alert('Validation Error', 'Please fill in all contact information');
+        if (!orderData.name || !orderData.email || !orderData.phone || !orderData.deliveryAddress) {
+          Alert.alert('Validation Error', 'Please fill in all contact and delivery information');
           return false;
         }
         break;
     }
-    console.log('Validation passed for step', currentStep);
     return true;
   };
 
@@ -108,22 +173,15 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
       e.stopPropagation();
     }
     
-    console.log('=== handleNext called ===');
-    console.log('Current step:', currentStep);
-    console.log('Order data:', orderData);
     
     if (validateCurrentStep()) {
-      console.log('Validation passed');
-      if (currentStep < 4) {
-        console.log('Moving to next step:', currentStep + 1);
+      if (currentStep < 3) {
         animateStepTransition();
         setCurrentStep(currentStep + 1);
       } else {
-        console.log('Submitting form');
         handleSubmit();
       }
     } else {
-      console.log('Validation failed');
     }
   };
 
@@ -139,18 +197,22 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
       setSubmitting(true);
       
       const customOrderData = {
-        product_type: orderData.category || orderData.productType,
-        specifications: orderData.specialInstructions,
-        quantity: parseInt(orderData.quantity) || 1,
-        budget_range: orderData.budgetRange,
+        pattern: orderData.pattern?.name || 'Custom Pattern',
+        custom_pattern_description: orderData.customPatternDescription,
         primary_color: orderData.primaryColor,
         secondary_color: orderData.secondaryColor,
-        dimensions: orderData.size,
-        phone: orderData.phone,
+        accent_color: orderData.accentColor,
+        color_customization_notes: orderData.colorCustomizationNotes,
+        name: orderData.name,
         email: orderData.email,
+        phone: orderData.phone,
         delivery_address: orderData.deliveryAddress,
-        additional_notes: orderData.specifications,
-        urgency: 'normal',
+        quantity: parseInt(orderData.quantity) || 1,
+        size: orderData.size,
+        material: orderData.material,
+        special_instructions: orderData.specialInstructions,
+        budget_range: orderData.budgetRange,
+        urgent_delivery: orderData.urgentDelivery,
         estimated_price: 1000
       };
 
@@ -175,7 +237,7 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
   };
 
   const getProgressPercentage = () => {
-    return (currentStep / 4) * 100;
+    return (currentStep / 3) * 100;
   };
 
   const renderStepIndicator = () => (
@@ -185,12 +247,12 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
         <View style={styles.progressBarBackground}>
           <View style={[styles.progressBarFill, { width: `${getProgressPercentage()}%` }]} />
         </View>
-        <Text style={styles.progressText}>Step {currentStep} of 4</Text>
+        <Text style={styles.progressText}>Step {currentStep} of 3</Text>
       </View>
 
       {/* Step Circles */}
       <View style={styles.stepIndicator}>
-        {[1, 2, 3, 4].map((step, index) => (
+        {[1, 2, 3].map((step, index) => (
           <React.Fragment key={step}>
             <View style={styles.stepItemContainer}>
               <View
@@ -213,10 +275,10 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
                 currentStep === step && styles.activeStepLabel,
                 currentStep > step && styles.completedStepLabel
               ]}>
-                {step === 1 ? 'Product' : step === 2 ? 'Design' : step === 3 ? 'Specs' : 'Contact'}
+                {step === 1 ? 'Pattern' : step === 2 ? 'Colors' : 'Details'}
               </Text>
             </View>
-            {index < 3 && (
+            {index < 2 && (
               <View style={[
                 styles.stepConnector,
                 currentStep > step && styles.completedStepConnector
@@ -291,30 +353,91 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.stepHeader}>
-          <Text style={styles.stepTitle}>What would you like to order?</Text>
-          <Text style={styles.stepSubtitle}>Tell us about your custom product</Text>
+          <Text style={styles.stepTitle}>Choose Your Pattern</Text>
+          <Text style={styles.stepSubtitle}>Select a pattern that inspires your custom design</Text>
         </View>
 
-        {renderInput(
-          'Product Type',
-          'productType',
-          'e.g., Traditional Barong, Filipiniana Dress, Home Decor',
-          { required: true, helperText: 'What type of product are you looking for?' }
-        )}
+        {/* Pattern Grid */}
+        <View style={styles.patternGrid}>
+          {mockPatterns.map((pattern) => (
+            <TouchableOpacity
+              key={pattern.id}
+              style={[
+                styles.patternCard,
+                orderData.pattern?.id === pattern.id && styles.selectedPatternCard
+              ]}
+              onPress={() => {
+                setSelectedPattern(pattern);
+                updateOrderData('pattern', pattern);
+              }}
+              activeOpacity={0.8}
+            >
+              <Image source={{ uri: pattern.image }} style={styles.patternImage} />
+              <View style={styles.patternInfo}>
+                <Text style={styles.patternName}>{pattern.name}</Text>
+                <Text style={styles.patternDescription} numberOfLines={2}>
+                  {pattern.description}
+                </Text>
+                <View style={styles.patternColors}>
+                  {pattern.colors.slice(0, 3).map((color, index) => (
+                    <View
+                      key={index}
+                      style={[styles.colorDot, { backgroundColor: color }]}
+                    />
+                  ))}
+                </View>
+                <View style={styles.patternMeta}>
+                  <Text style={[
+                    styles.difficulty,
+                    { color: pattern.difficulty === 'easy' ? '#10b981' : 
+                           pattern.difficulty === 'medium' ? '#f59e0b' : '#ef4444' }
+                  ]}>
+                    {pattern.difficulty}
+                  </Text>
+                </View>
+              </View>
+              {orderData.pattern?.id === pattern.id && (
+                <View style={styles.selectedOverlay}>
+                  <Text style={styles.selectedIcon}>✓</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
 
-        {renderInput(
-          'Category',
-          'category',
-          'e.g., Traditional, Modern, Contemporary',
-          { helperText: 'What style or category best describes this?' }
-        )}
+        {/* Custom Pattern Option */}
+        <View style={styles.customPatternSection}>
+          <TouchableOpacity
+            style={[
+              styles.customPatternToggle,
+              orderData.customPatternDescription && styles.customPatternToggleActive
+            ]}
+            onPress={() => {
+              updateOrderData('pattern', null);
+              updateOrderData('customPatternDescription', orderData.customPatternDescription || 'Describe your custom pattern...');
+            }}
+          >
+            <Text style={[
+              styles.customPatternToggleText,
+              orderData.customPatternDescription && { color: 'white' }
+            ]}>
+              {orderData.customPatternDescription ? '✓ Custom Pattern Selected' : '+ Create Custom Pattern'}
+            </Text>
+          </TouchableOpacity>
 
-        {renderInput(
-          'Quantity',
-          'quantity',
-          '1',
-          { keyboardType: 'numeric', required: true, helperText: 'How many items do you need?' }
-        )}
+          {orderData.customPatternDescription && (
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              value={orderData.customPatternDescription}
+              onChangeText={(value) => updateOrderData('customPatternDescription', value)}
+              placeholder="Describe your custom pattern design..."
+              multiline
+              numberOfLines={4}
+              onFocus={() => setFocusedField('customPatternDescription')}
+              onBlur={() => setFocusedField('')}
+            />
+          )}
+        </View>
 
         <View style={styles.stepFooterSpace} />
       </ScrollView>
@@ -329,29 +452,58 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.stepHeader}>
-          <Text style={styles.stepTitle}>Design Your Vision</Text>
-          <Text style={styles.stepSubtitle}>Choose colors and describe your ideal design</Text>
+          <Text style={styles.stepTitle}>Customize Your Colors</Text>
+          <Text style={styles.stepSubtitle}>Choose the perfect color scheme for your design</Text>
+        </View>
+
+        {/* Color Palette */}
+        <View style={styles.colorSection}>
+          <Text style={styles.sectionTitle}>Primary Color</Text>
+          <Text style={styles.sectionSubtitle}>Choose the main color for your design</Text>
+          <View style={styles.colorGrid}>
+            {mockColors.map((color) => (
+              <TouchableOpacity
+                key={color.hex}
+                style={[
+                  styles.colorCard,
+                  orderData.primaryColor === color.hex && styles.selectedColorCard
+                ]}
+                onPress={() => updateOrderData('primaryColor', color.hex)}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.colorCircle, { backgroundColor: color.hex }]} />
+                <Text style={styles.colorName}>{color.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.colorSection}>
+          <Text style={styles.sectionTitle}>Secondary Color (Optional)</Text>
+          <Text style={styles.sectionSubtitle}>Choose an accent or complementary color</Text>
+          <View style={styles.colorGrid}>
+            {mockColors.map((color) => (
+              <TouchableOpacity
+                key={color.hex}
+                style={[
+                  styles.colorCard,
+                  orderData.secondaryColor === color.hex && styles.selectedColorCard
+                ]}
+                onPress={() => updateOrderData('secondaryColor', color.hex)}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.colorCircle, { backgroundColor: color.hex }]} />
+                <Text style={styles.colorName}>{color.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
 
         {renderInput(
-          'Primary Color',
-          'primaryColor',
-          'e.g., Maroon, Royal Blue, Emerald Green',
-          { required: true, helperText: 'Main color for your product' }
-        )}
-
-        {renderInput(
-          'Secondary Color',
-          'secondaryColor',
-          'e.g., Gold, Silver, White (optional)',
-          { helperText: 'Accent or complementary color' }
-        )}
-
-        {renderInput(
-          'Design Specifications',
-          'specifications',
-          'Describe your design preferences, patterns, embroidery details, or any specific style elements you want...',
-          { multiline: true, numberOfLines: 5, maxLength: 500, helperText: 'Be as detailed as you like!' }
+          'Color Customization Notes',
+          'colorCustomizationNotes',
+          'Any specific color preferences, gradients, or special effects you want...',
+          { multiline: true, numberOfLines: 4, helperText: 'Tell us more about your color vision' }
         )}
 
         <View style={styles.stepFooterSpace} />
@@ -367,46 +519,8 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.stepHeader}>
-          <Text style={styles.stepTitle}>Technical Details</Text>
-          <Text style={styles.stepSubtitle}>Specify dimensions, materials, and special requirements</Text>
-        </View>
-
-        {renderInput(
-          'Size',
-          'size',
-          'e.g., Small, Medium, Large, XL, or 30x40 cm',
-          { required: true, helperText: 'Provide size or dimensions' }
-        )}
-
-        {renderInput(
-          'Material',
-          'material',
-          'e.g., Piña fabric, Jusi, Silk, Cotton, Wood',
-          { helperText: 'Preferred material or fabric type' }
-        )}
-
-        {renderInput(
-          'Special Instructions',
-          'specialInstructions',
-          'Any special requirements, deadlines, gift wrapping needs, or other important details...',
-          { multiline: true, numberOfLines: 5, maxLength: 500 }
-        )}
-
-        <View style={styles.stepFooterSpace} />
-      </ScrollView>
-    </Animated.View>
-  );
-
-  const renderStep4 = () => (
-    <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
-      <ScrollView 
-        style={styles.stepContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.stepHeader}>
-          <Text style={styles.stepTitle}>Almost Done!</Text>
-          <Text style={styles.stepSubtitle}>How can we reach you and deliver your order?</Text>
+          <Text style={styles.stepTitle}>Details & Delivery</Text>
+          <Text style={styles.stepSubtitle}>Tell us where to send your custom order</Text>
         </View>
 
         {renderInput(
@@ -434,14 +548,7 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
           'Delivery Address',
           'deliveryAddress',
           'Complete address including street, barangay, city, and postal code',
-          { multiline: true, numberOfLines: 4, maxLength: 300, helperText: 'Where should we deliver your order?' }
-        )}
-
-        {renderInput(
-          'Budget Range',
-          'budgetRange',
-          'e.g., ₱5,000 - ₱10,000 (optional)',
-          { helperText: 'Helps us provide accurate quotes' }
+          { multiline: true, numberOfLines: 4, maxLength: 300, required: true, helperText: 'Where should we deliver your order?' }
         )}
 
         <View style={styles.stepFooterSpace} />
@@ -454,7 +561,6 @@ const SimpleCustomOrderWizard: React.FC<SimpleCustomOrderWizardProps> = ({
       case 1: return renderStep1();
       case 2: return renderStep2();
       case 3: return renderStep3();
-      case 4: return renderStep4();
       default: return renderStep1();
     }
   };
@@ -808,6 +914,167 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: 'white',
     marginLeft: 4,
+  },
+  // Pattern selection styles
+  patternGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+  },
+  patternCard: {
+    width: (screenWidth - 56) / 2,
+    backgroundColor: 'white',
+    borderRadius: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+    overflow: 'hidden',
+  },
+  selectedPatternCard: {
+    borderWidth: 3,
+    borderColor: '#800000',
+    shadowColor: '#800000',
+    shadowOpacity: 0.3,
+    elevation: 8,
+  },
+  patternImage: {
+    width: '100%',
+    height: 120,
+    resizeMode: 'cover',
+  },
+  patternInfo: {
+    padding: 12,
+  },
+  patternName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1c1c1e',
+    marginBottom: 4,
+  },
+  patternDescription: {
+    fontSize: 13,
+    color: '#8e8e93',
+    lineHeight: 18,
+    marginBottom: 8,
+  },
+  patternColors: {
+    flexDirection: 'row',
+    marginBottom: 8,
+  },
+  colorDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    marginRight: 4,
+  },
+  patternMeta: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  difficulty: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  selectedOverlay: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#800000',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  selectedIcon: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  customPatternSection: {
+    marginTop: 16,
+    marginBottom: 24,
+  },
+  customPatternToggle: {
+    backgroundColor: 'white',
+    borderWidth: 2,
+    borderColor: '#e5e5ea',
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    marginBottom: 16,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  customPatternToggleActive: {
+    backgroundColor: '#800000',
+    borderColor: '#800000',
+  },
+  customPatternToggleText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1c1c1e',
+  },
+  // Color selection styles
+  colorSection: {
+    marginBottom: 32,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1c1c1e',
+    marginBottom: 4,
+  },
+  sectionSubtitle: {
+    fontSize: 14,
+    color: '#8e8e93',
+    marginBottom: 16,
+  },
+  colorGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  colorCard: {
+    width: (screenWidth - 56) / 3,
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  selectedColorCard: {
+    borderWidth: 2,
+    borderColor: '#800000',
+    backgroundColor: '#fff5f5',
+  },
+  colorCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#e5e5ea',
+  },
+  colorName: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#1c1c1e',
+    textAlign: 'center',
   },
 });
 

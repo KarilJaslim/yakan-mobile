@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, FlatList, Alert, TextInput } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, FlatList, Alert, TextInput, ActivityIndicator } from 'react-native';
 import { CustomOrder, Product } from '../services/apiTypes';
 import { customOrdersApi, productsApi } from '../services/apiEndpoints';
+import { useAuth } from '../contexts/AuthContext';
 
 interface CustomOrderScreenProps {
   onNavigate?: (screen: string) => void;
 }
 
 const CustomOrderScreen: React.FC<CustomOrderScreenProps> = ({ onNavigate }) => {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [customOrders, setCustomOrders] = useState<CustomOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,8 +39,13 @@ const CustomOrderScreen: React.FC<CustomOrderScreenProps> = ({ onNavigate }) => 
   });
 
   useEffect(() => {
-    loadData();
-  }, []);
+    // Only load data when auth is initialized and user is authenticated
+    if (!authLoading && isAuthenticated) {
+      loadData();
+    } else if (!authLoading && !isAuthenticated) {
+      setLoading(false);
+    }
+  }, [authLoading, isAuthenticated]);
 
   const loadData = async () => {
     try {
@@ -64,9 +70,8 @@ const CustomOrderScreen: React.FC<CustomOrderScreenProps> = ({ onNavigate }) => 
   };
 
   // --- LOGIN CHECK ---
-  const checkLoginAndProceed = async (action: () => void) => {
-    const token = await AsyncStorage.getItem('authToken');
-    if (!token) {
+  const checkLoginAndProceed = (action: () => void) => {
+    if (!isAuthenticated) {
       Alert.alert(
         'Login Required',
         'You must log in to continue.',
@@ -318,10 +323,34 @@ const CustomOrderScreen: React.FC<CustomOrderScreenProps> = ({ onNavigate }) => 
     </ScrollView>
   );
 
+  // Show loading while auth is being checked
+  if (authLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#800000" />
+        <Text style={styles.loadingText}>Checking authentication...</Text>
+      </View>
+    );
+  }
+
+  // Show login prompt if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text style={styles.loadingText}>Please log in to view custom orders</Text>
+        <TouchableOpacity style={styles.loginButton} onPress={() => onNavigate?.('login')}>
+          <Text style={styles.loginButtonText}>Log In</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  // Show loading while data is being fetched
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <Text>Loading custom orders...</Text>
+        <ActivityIndicator size="large" color="#800000" />
+        <Text style={styles.loadingText}>Loading custom orders...</Text>
       </View>
     );
   }
@@ -363,6 +392,9 @@ const styles = StyleSheet.create({
   startWizardButton: { backgroundColor: '#800000', paddingHorizontal: 32, paddingVertical: 16, borderRadius: 12 },
   startWizardButtonText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { fontSize: 16, color: '#666', marginTop: 16, textAlign: 'center' },
+  loginButton: { backgroundColor: '#800000', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 8, marginTop: 16 },
+  loginButtonText: { color: 'white', fontWeight: '600', fontSize: 16 },
   createForm: { flex: 1, backgroundColor: 'white' },
   formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#eee' },
   formTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },

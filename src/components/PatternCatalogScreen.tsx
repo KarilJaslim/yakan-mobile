@@ -690,7 +690,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
   },
-  patternImage: {
+  modalPatternImage: {
     width: '100%',
     height: 120,
     borderRadius: 8,

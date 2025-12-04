@@ -109,6 +109,14 @@ export const ModernDesignSystem = {
       overlay: 'rgba(0, 0, 0, 0.5)',
       glass: 'rgba(255, 255, 255, 0.9)',
       glassDark: 'rgba(0, 0, 0, 0.8)',
+      background: '#F7FAFC',
+    },
+    // Text colors for convenience
+    text: {
+      primary: '#1A202C',
+      secondary: '#4A5568',
+      muted: '#718096',
+      textSecondary: '#4A5568',
     },
   },
 
@@ -234,6 +242,7 @@ export const ModernDesignSystem = {
       sans: 'System',
       serif: 'Georgia',
       mono: 'Monaco',
+      medium: 'System',
     },
     fontSize: {
       xs: 12,

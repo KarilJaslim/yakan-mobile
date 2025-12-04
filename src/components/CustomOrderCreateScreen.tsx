@@ -13,7 +13,7 @@ import {
   StatusBar,
   Animated
 } from 'react-native';
-import { orderApi } from '../services/apiTypes';
+import { customOrdersApi } from '../services/apiEndpoints';
 import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 
 interface YakanPattern {
@@ -24,13 +24,27 @@ interface YakanPattern {
   colors: string[];
 }
 
-const CustomOrderCreateScreen: React.FC = () => {
+interface OrderPattern {
+  name: string;
+  description: string;
+  colors: string[];
+}
+
+interface CustomOrderCreateScreenProps {
+  onNavigate?: (screen: string) => void;
+}
+
+const CustomOrderCreateScreen: React.FC<CustomOrderCreateScreenProps> = ({ onNavigate }) => {
   const [currentStep, setCurrentStep] = useState(1);
-  const [selectedProduct, setSelectedProduct] = useState<number | null>(null);
   const [selectedPattern, setSelectedPattern] = useState<string | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<number | null>(null);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [quantity, setQuantity] = useState('1');
   const [specifications, setSpecifications] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<'online_banking' | 'bank_deposit'>('online_banking');
   const [loading, setLoading] = useState(false);
 
@@ -154,7 +168,7 @@ const CustomOrderCreateScreen: React.FC = () => {
     console.log('Test data:', JSON.stringify(testData, null, 2));
     
     try {
-      const response = await orderApi.createCustomOrder(testData);
+      const response = await customOrdersApi.createCustomOrder(testData);
       console.log('Test API call successful:', response);
       Alert.alert('Success', 'Test API call worked!');
     } catch (error: any) {
@@ -168,6 +182,7 @@ const CustomOrderCreateScreen: React.FC = () => {
     console.log('=== CustomOrderCreateScreen.tsx handleSubmit called ===');
     Alert.alert('DEBUG', 'CustomOrderCreateScreen.tsx handleSubmit called');
     
+    // Validate required fields
     if (!selectedProduct) {
       console.log('ERROR: No selected product');
       Alert.alert('Error', 'Please select a product');
@@ -177,6 +192,26 @@ const CustomOrderCreateScreen: React.FC = () => {
     if (!quantity || parseInt(quantity) < 1) {
       console.log('ERROR: Invalid quantity', quantity);
       Alert.alert('Error', 'Please enter a valid quantity');
+      return;
+    }
+
+    if (!customerName.trim()) {
+      Alert.alert('Error', 'Please enter your name');
+      return;
+    }
+
+    if (!customerEmail.trim()) {
+      Alert.alert('Error', 'Please enter your email');
+      return;
+    }
+
+    if (!customerPhone.trim()) {
+      Alert.alert('Error', 'Please enter your phone number');
+      return;
+    }
+
+    if (!customerAddress.trim()) {
+      Alert.alert('Error', 'Please enter your delivery address');
       return;
     }
 
@@ -195,6 +230,10 @@ const CustomOrderCreateScreen: React.FC = () => {
       console.log('specifications:', specifications);
       console.log('selectedPattern:', selectedPattern);
       console.log('selectedPaymentMethod:', selectedPaymentMethod);
+      console.log('customerName:', customerName);
+      console.log('customerEmail:', customerEmail);
+      console.log('customerPhone:', customerPhone);
+      console.log('customerAddress:', customerAddress);
       
       // Calculate a base price (you might want to get this from the product)
       const basePrice = 1000; // Default base price
@@ -204,61 +243,77 @@ const CustomOrderCreateScreen: React.FC = () => {
       console.log('quantityNum:', quantityNum);
       console.log('finalPrice:', finalPrice);
       
-      // Build specifications array
-      const specsArray = specifications ? [specifications] : [];
-      const patternsArray = selectedPattern ? [selectedPattern] : [];
+      // Get product details for product_type
+      const selectedProductDetails = mockProducts.find(p => p.id === selectedProduct);
+      const productType = selectedProductDetails?.name || 'Yakan Product';
       
-      console.log('specsArray:', specsArray);
+      // Get pattern details for patterns array with name field
+      let patternsArray: OrderPattern[] = [];
+      if (selectedPattern) {
+        const selectedPatternDetails = yakanPatterns.find(p => p.id === selectedPattern);
+        if (selectedPatternDetails) {
+          patternsArray = [{
+            name: selectedPatternDetails.name,
+            description: selectedPatternDetails.description,
+            colors: selectedColors.length > 0 ? selectedColors : selectedPatternDetails.colors
+          }];
+        }
+      }
+      
+      console.log('productType:', productType);
       console.log('patternsArray:', patternsArray);
       
       const orderData = {
-        product_id: selectedProduct,
+        product_type: productType,
         quantity: quantityNum,
-        specifications: specsArray,
-        patterns: patternsArray,
+        specifications: specifications || '', // String, not array
+        patterns: patternsArray, // Array of objects with name field
         final_price: finalPrice,
         payment_method: (selectedPaymentMethod === 'online_banking' ? 'online' : 'bank') as 'online' | 'bank',
+        phone: customerPhone,
+        email: customerEmail,
+        delivery_address: customerAddress,
+        customer_name: customerName, // Add customer name for completeness
       };
 
       console.log('Final order data being sent:', JSON.stringify(orderData, null, 2));
       console.log('Data types:', {
-        product_id: typeof orderData.product_id,
+        product_type: typeof orderData.product_type,
         quantity: typeof orderData.quantity,
         specifications: typeof orderData.specifications,
         patterns: typeof orderData.patterns,
         final_price: typeof orderData.final_price,
         payment_method: typeof orderData.payment_method,
+        phone: typeof orderData.phone,
+        email: typeof orderData.email,
+        delivery_address: typeof orderData.delivery_address,
+        customer_name: typeof orderData.customer_name,
       });
 
       console.log('About to call orderApi.createCustomOrder...');
       
-      // First try with hardcoded correct data to test the API
-      const testData = {
-        product_id: 1,
-        quantity: 1,
-        specifications: ['test specification'],
-        patterns: ['test pattern'],
-        final_price: 1000,
-        payment_method: 'online' as 'online' | 'bank',
-      };
-      
-      console.log('Testing with hardcoded data:', JSON.stringify(testData, null, 2));
-      
-      try {
-        const testResponse = await orderApi.createCustomOrder(testData);
-        console.log('Test API call successful:', testResponse);
-      } catch (testError: any) {
-        console.log('Test API call failed:', testError.response?.data);
-        console.log('Test API call status:', testError.response?.status);
-      }
-      
-      // Now try with the actual data
-      const response = await orderApi.createCustomOrder(orderData);
-      console.log('Actual API call completed, response:', response);
+      const response = await customOrdersApi.createCustomOrder(orderData);
+      console.log('API call completed, response:', response);
       
       if (response.data.success) {
         Alert.alert('Success', 'Custom order created successfully!');
+        // Reset form
+        setSelectedProduct(null);
+        setSelectedPattern(null);
+        setSelectedColors([]);
+        setQuantity('1');
+        setSpecifications('');
+        setCustomerName('');
+        setCustomerEmail('');
+        setCustomerPhone('');
+        setCustomerAddress('');
+        setSelectedPaymentMethod('online_banking');
+        setCurrentStep(1);
+        
         // Navigate back or to order details
+        if (onNavigate) {
+          onNavigate('back');
+        }
       } else {
         Alert.alert('Error', response.data.message || 'Failed to create custom order');
       }
@@ -271,7 +326,18 @@ const CustomOrderCreateScreen: React.FC = () => {
       if (error.response?.status === 422) {
         const validationErrors = error.response.data.errors;
         console.log('Validation errors:', validationErrors);
-        Alert.alert('Validation Error', `Please check all required fields: ${JSON.stringify(validationErrors)}`);
+        
+        // Format validation errors for better display
+        let errorMessages = [];
+        for (const [field, message] of Object.entries(validationErrors)) {
+          if (Array.isArray(message)) {
+            errorMessages.push(`${field}: ${message.join(', ')}`);
+          } else {
+            errorMessages.push(`${field}: ${message}`);
+          }
+        }
+        
+        Alert.alert('Validation Error', `Please check all required fields:\n${errorMessages.join('\n')}`);
       } else {
         Alert.alert('Error', 'Failed to create custom order. Please try again.');
       }
@@ -282,24 +348,24 @@ const CustomOrderCreateScreen: React.FC = () => {
 
   const renderStepIndicator = () => (
     <View style={styles.stepIndicator}>
-      {['Details', 'Design', 'Review'].map((step, index) => (
-        <View key={index} style={styles.stepItem}>
+      {['Pattern', 'Colors', 'Details'].map((step, index) => (
+        <View key={index} style={styles.step}>
           <View style={[
-            styles.stepCircle,
-            currentStep > index + 1 && styles.stepCompleted,
-            currentStep === index + 1 && styles.stepActive
+            styles.stepNumber,
+            currentStep > index + 1 && styles.stepNumberCompleted,
+            currentStep === index + 1 && styles.stepNumberActive
           ]}>
             <Text style={[
-              styles.stepNumber,
-              currentStep > index + 1 && styles.stepNumberCompleted,
-              currentStep === index + 1 && styles.stepNumberActive
+              styles.stepNumberText,
+              currentStep > index + 1 && styles.stepNumberTextCompleted,
+              currentStep === index + 1 && styles.stepNumberTextActive
             ]}>
               {currentStep > index + 1 ? '✓' : index + 1}
             </Text>
           </View>
           <Text style={[
-            styles.stepLabel,
-            currentStep === index + 1 && styles.stepLabelActive
+            styles.stepTitle,
+            currentStep === index + 1 && styles.stepTitleActive
           ]}>
             {step}
           </Text>
@@ -413,7 +479,7 @@ const CustomOrderCreateScreen: React.FC = () => {
             ]}
             onPress={() => setSelectedPaymentMethod('online_banking')}
           >
-            <Text style={styles.paymentOptionText}>Online Banking</Text>
+            <Text style={styles.paymentText}>Online Banking</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[
@@ -422,9 +488,54 @@ const CustomOrderCreateScreen: React.FC = () => {
             ]}
             onPress={() => setSelectedPaymentMethod('bank_deposit')}
           >
-            <Text style={styles.paymentOptionText}>Bank Deposit</Text>
+            <Text style={styles.paymentText}>Bank Deposit</Text>
           </TouchableOpacity>
         </View>
+      </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.inputLabel}>Customer Name</Text>
+        <TextInput
+          style={styles.textInput}
+          value={customerName}
+          onChangeText={setCustomerName}
+          placeholder="Enter your full name"
+        />
+      </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.inputLabel}>Email Address</Text>
+        <TextInput
+          style={styles.textInput}
+          value={customerEmail}
+          onChangeText={setCustomerEmail}
+          placeholder="Enter your email address"
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
+      </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.inputLabel}>Phone Number</Text>
+        <TextInput
+          style={styles.textInput}
+          value={customerPhone}
+          onChangeText={setCustomerPhone}
+          placeholder="Enter your phone number"
+          keyboardType="phone-pad"
+        />
+      </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.inputLabel}>Delivery Address</Text>
+        <TextInput
+          style={[styles.textInput, styles.textArea]}
+          value={customerAddress}
+          onChangeText={setCustomerAddress}
+          placeholder="Enter your complete delivery address"
+          multiline
+          numberOfLines={3}
+        />
       </View>
 
       <View style={styles.summaryCard}>
@@ -670,6 +781,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: ModernDesignSystem.colors.primary[500],
   },
+  productImageIcon: {
+    fontSize: 24,
+    color: 'white',
+  },
 
   // Pattern selection styles
   patternGrid: {
@@ -710,6 +825,9 @@ const styles = StyleSheet.create({
   patternDescription: {
     fontSize: ModernDesignSystem.typography.fontSize.sm,
     color: ModernDesignSystem.colors.neutral[600],
+  },
+  patternIcon: {
+    fontSize: 24,
   },
 
   // Color selection styles
@@ -838,6 +956,150 @@ const styles = StyleSheet.create({
   },
   submitButtonText: {
     color: 'white',
+  },
+
+  // Step indicator styles
+  stepItem: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  stepCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#e0e0e0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  stepCompleted: {
+    backgroundColor: '#4CAF50',
+  },
+  stepActive: {
+    backgroundColor: '#800000',
+  },
+  stepLabel: {
+    fontSize: 12,
+    color: '#666',
+  },
+  stepLabelActive: {
+    color: '#800000',
+    fontWeight: '600',
+  },
+
+  // Section styles
+  section: {
+    marginBottom: 24,
+  },
+
+  // Product grid styles (duplicates removed - using ModernDesignSystem versions above)
+
+  // Color selection styles
+  colorSelection: {
+    marginTop: 12,
+  },
+  colorSelectionTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 8,
+  },
+  colorGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  colorChip: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#e0e0e0',
+  },
+  colorChipSelected: {
+    borderColor: '#800000',
+    borderWidth: 3,
+  },
+
+  // Form input styles
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 8,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+    backgroundColor: '#f9f9f9',
+  },
+
+  // Summary styles
+  summaryCard: {
+    backgroundColor: '#f9f9f9',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 20,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  summaryTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 12,
+  },
+  summaryItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  summaryLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
+  },
+  selectedColors: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  selectedColor: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+  },
+
+  // Button styles
+  buttonContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  testButton: {
+    backgroundColor: '#ff9800',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  testButtonText: {
+    color: 'white',
+    fontWeight: '600',
+  },
+  submitButtonDisabled: {
+    opacity: 0.6,
   },
 });
 

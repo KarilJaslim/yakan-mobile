@@ -35,22 +35,26 @@ interface CartItem {
 
 interface EnhancedCheckoutScreenProps {
   onBack: () => void;
-  onPaymentSuccess: (orderId: number) => void;
+  onSuccess: (orderId: number) => void;
   cartItems: CartItem[];
-  totalAmount: number;
+  total: number;
+  visible?: boolean;
+  onNavigateToOrders?: () => void;
 }
 
 const { width: screenWidth } = Dimensions.get('window');
 
 const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
   onBack,
-  onPaymentSuccess,
+  onSuccess,
   cartItems: propCartItems,
-  totalAmount: propTotalAmount
+  total: propTotal,
+  visible,
+  onNavigateToOrders
 }) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>(propCartItems || []);
-  const [totalAmount, setTotalAmount] = useState(propTotalAmount || 0);
+  const [totalAmount, setTotalAmount] = useState(propTotal || 0);
   const [loading, setLoading] = useState(false);
 
   // Fetch cart data if not provided via props
@@ -60,19 +64,40 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
     }
   }, []);
 
+  // Retry fetching cart data when component mounts
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (cartItems.length === 0) {
+        console.log('Retrying cart data fetch...');
+        fetchCartData();
+      }
+    }, 1000); // Wait 1 second and retry
+    
+    return () => clearTimeout(timer);
+  }, []);
+
   const fetchCartData = async () => {
     try {
       setLoading(true);
+      console.log('Fetching cart data...');
       const response = await cartApi.getCart();
-      const items = response.data.map((item: any) => ({
-        id: item.id,
-        product: item.product,
-        quantity: item.quantity,
-        price: item.price
-      }));
-      setCartItems(items);
-      const total = items.reduce((sum: number, item: CartItem) => sum + (item.price * item.quantity), 0);
-      setTotalAmount(total);
+      console.log('Cart response:', response.data);
+      
+      if (response.data && response.data.success && response.data.data) {
+        const items = response.data.data.map((item: any) => ({
+          id: item.id,
+          product: item.product,
+          quantity: item.quantity,
+          price: parseFloat(item.product?.price) || 0
+        }));
+        console.log('Processed cart items:', items);
+        setCartItems(items);
+        const total = items.reduce((sum: number, item: CartItem) => sum + (item.price * item.quantity), 0);
+        setTotalAmount(total);
+        console.log('Set total amount:', total);
+      } else {
+        console.log('No cart data found or unsuccessful response');
+      }
     } catch (error) {
       console.error('Failed to fetch cart data:', error);
       Alert.alert('Error', 'Failed to load cart data');
@@ -474,7 +499,7 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
                 if (verification.success && verification.status === 'completed') {
                   Alert.alert('Success', 'Payment completed successfully!');
                   setShowPaymentModal(false);
-                  onPaymentSuccess(paymentResponse.orderId || Date.now());
+                  onSuccess(paymentResponse.orderId || Date.now());
                 } else {
                   Alert.alert('Payment Pending', 'Your payment is still being processed.');
                 }
@@ -513,8 +538,9 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
         onBack={() => setShowSandboxPayment(false)}
         onSuccess={() => {
           setShowSandboxPayment(false);
-          onPaymentSuccess(currentOrderId);
+          onSuccess(currentOrderId);
         }}
+        onNavigateToOrders={onNavigateToOrders}
       />
     );
   }
@@ -733,23 +759,6 @@ const EnhancedCheckoutScreen: React.FC<EnhancedCheckoutScreenProps> = ({
               />
             </View>
           )}
-        </View>
-
-        {/* Saved Payment Methods */}
-        {savedPaymentMethods.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Saved Payment Methods</Text>
-            {savedPaymentMethods.map(renderSavedPaymentMethod)}
-          </View>
-        )}
-
-        {/* Payment Methods */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeaderWithIcon}>
-            <Text style={styles.sectionIcon}>💳</Text>
-            <Text style={styles.sectionTitle}>Payment Method</Text>
-          </View>
-          {paymentService.getSupportedPaymentMethods().map(renderPaymentMethod)}
         </View>
 
         {/* Card Details (if card is selected) */}

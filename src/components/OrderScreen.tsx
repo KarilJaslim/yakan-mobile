@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, FlatList, Alert, ActivityIndicator, Modal } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, FlatList, Alert, ActivityIndicator, Modal, RefreshControl, TextInput, Animated } from 'react-native';
+import { ordersApi, trackingApi } from '../services/apiEndpoints';
 import api from '../services/api';
 import OrderMapTrackingScreen from './OrderMapTrackingScreen';
+import { useAuth } from '../contexts/AuthContext';
 
 interface Order {
   id: number;
@@ -16,31 +18,77 @@ interface Order {
   }>;
 }
 
-const OrderScreen: React.FC = () => {
+interface OrderScreenProps {
+  onNavigate?: (screen: string) => void;
+}
+
+const OrderScreen: React.FC<OrderScreenProps> = ({ onNavigate }) => {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [trackingData, setTrackingData] = useState<any>(null);
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [showMapTracking, setShowMapTracking] = useState(false);
   const [selectedOrderForMap, setSelectedOrderForMap] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [modalAnimation] = useState(new Animated.Value(0));
+  const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
-    loadOrders();
-  }, []);
+    // Only load orders when auth is initialized and user is authenticated
+    if (!authLoading && isAuthenticated) {
+      loadOrders();
+    } else if (!authLoading && !isAuthenticated) {
+      setLoading(false);
+    }
+  }, [authLoading, isAuthenticated]);
+
+  useEffect(() => {
+    filterOrders();
+  }, [orders, searchQuery, selectedFilter]);
 
   const loadOrders = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/orders');
+      const response = await ordersApi.getOrders();
       if (response.data.success) {
         setOrders(response.data.data);
       }
     } catch (error: any) {
+      console.error('Orders API Error:', error);
       Alert.alert('Error', 'Failed to load orders');
     } finally {
       setLoading(false);
     }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadOrders();
+    setRefreshing(false);
+  };
+
+  const filterOrders = () => {
+    let filtered = orders;
+    
+    // Apply status filter
+    if (selectedFilter !== 'all') {
+      filtered = filtered.filter(order => order.status === selectedFilter);
+    }
+    
+    // Apply search filter
+    if (searchQuery.trim()) {
+      filtered = filtered.filter(order => 
+        order.id.toString().includes(searchQuery.toLowerCase()) ||
+        order.status.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    
+    setFilteredOrders(filtered);
   };
 
   const getStatusColor = (status: string) => {
@@ -73,15 +121,17 @@ const OrderScreen: React.FC = () => {
     });
   };
 
-  const viewOrderDetails = async (order: Order) => {
-    try {
-      const response = await api.get(`/orders/${order.id}`);
-      if (response.data.success) {
-        setSelectedOrder(response.data.data);
-      }
-    } catch (error: any) {
-      Alert.alert('Error', 'Failed to load order details');
-    }
+  const viewOrderDetails = (order: Order) => {
+    // Use the existing order data instead of making another API call
+    setSelectedOrder(order);
+    // Animate modal appearance
+    Animated.sequence([
+      Animated.timing(modalAnimation, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      })
+    ]).start();
   };
 
   const trackOrder = async (orderId: number) => {
@@ -89,7 +139,7 @@ const OrderScreen: React.FC = () => {
       setTrackingLoading(true);
       // Generate tracking number from order ID (format: YKAN-2024-{orderId})
       const trackingNumber = `YKAN-${new Date().getFullYear()}-${orderId.toString().padStart(5, '0')}`;
-      const response = await api.get(`/orders/track/${trackingNumber}`);
+      const response = await trackingApi.trackOrder(trackingNumber);
       
       if (response.data.success) {
         setTrackingData(response.data.data);
@@ -101,6 +151,18 @@ const OrderScreen: React.FC = () => {
     } finally {
       setTrackingLoading(false);
     }
+  };
+
+  const closeModal = () => {
+    Animated.sequence([
+      Animated.timing(modalAnimation, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      })
+    ]).start(() => {
+      setSelectedOrder(null);
+    });
   };
 
   const trackOrderOnMap = (orderId: number) => {
@@ -120,32 +182,41 @@ const OrderScreen: React.FC = () => {
   };
 
   const renderOrderItem = ({ item }: { item: Order }) => (
-    <View style={styles.orderItem}>
+    <Animated.View style={styles.orderItem}>
       <View style={styles.orderHeader}>
-        <View>
-          <Text style={styles.orderNumber}>Order #{item.id}</Text>
-          <Text style={styles.orderDate}>{formatDate(item.created_at)}</Text>
-        </View>
-        <View style={[
-          styles.statusBadge,
-          { backgroundColor: getStatusColor(item.status) }
-        ]}>
-          <Text style={styles.statusText}>{getStatusText(item.status)}</Text>
+        <View style={styles.orderInfoSection}>
+          <View style={styles.orderNumberContainer}>
+            <Text style={styles.orderNumber}>#{item.id}</Text>
+            <Text style={styles.orderDate}>{formatDate(item.created_at)}</Text>
+          </View>
+          <View style={[
+            styles.statusBadge,
+            { backgroundColor: getStatusColor(item.status) }
+          ]}>
+            <Text style={styles.statusText}>{getStatusText(item.status)}</Text>
+          </View>
         </View>
       </View>
       
-      <View style={styles.orderDetails}>
-        <View style={styles.orderInfo}>
-          <Text style={styles.itemCount}>
-            {item.orderItems ? item.orderItems.reduce((sum, item) => sum + item.quantity, 0) : 0} items
-          </Text>
-          <Text style={styles.totalAmount}>₱{typeof item.total_amount === 'number' ? item.total_amount.toFixed(2) : typeof item.total_amount === 'string' ? parseFloat(item.total_amount).toFixed(2) : '0.00'}</Text>
+      <View style={styles.orderContent}>
+        <View style={styles.orderSummary}>
+          <View style={styles.itemInfo}>
+            <Text style={styles.itemCountLabel}>Items</Text>
+            <Text style={styles.itemCount}>
+              {item.orderItems ? item.orderItems.reduce((sum, item) => sum + item.quantity, 0) : 0}
+            </Text>
+          </View>
+          <View style={styles.priceInfo}>
+            <Text style={styles.totalLabel}>Total</Text>
+            <Text style={styles.totalAmount}>₱{typeof item.total_amount === 'number' ? item.total_amount.toFixed(2) : typeof item.total_amount === 'string' ? parseFloat(item.total_amount).toFixed(2) : '0.00'}</Text>
+          </View>
         </View>
         
         <View style={styles.actionButtons}>
           <TouchableOpacity 
             style={styles.trackButton}
             onPress={() => trackOrder(item.id)}
+            activeOpacity={0.7}
           >
             <Text style={styles.trackButtonIcon}>📍</Text>
             <Text style={styles.trackButtonText}>Track</Text>
@@ -153,12 +224,13 @@ const OrderScreen: React.FC = () => {
           <TouchableOpacity 
             style={styles.viewButton}
             onPress={() => viewOrderDetails(item)}
+            activeOpacity={0.7}
           >
             <Text style={styles.viewButtonText}>Details</Text>
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 
   const renderTrackingModal = () => {
@@ -250,6 +322,47 @@ const OrderScreen: React.FC = () => {
     );
   };
 
+  const renderSearchAndFilter = () => (
+    <View style={styles.searchFilterContainer}>
+      <View style={styles.searchContainer}>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search orders..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholderTextColor="#999"
+        />
+        <Text style={styles.searchIcon}>🔍</Text>
+      </View>
+      
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterContainer}
+        contentContainerStyle={styles.filterContent}
+      >
+        {['all', 'pending', 'processing', 'shipped', 'delivered', 'cancelled'].map((filter) => (
+          <TouchableOpacity
+            key={filter}
+            style={[
+              styles.filterChip,
+              selectedFilter === filter && styles.filterChipActive
+            ]}
+            onPress={() => setSelectedFilter(filter)}
+            activeOpacity={0.7}
+          >
+            <Text style={[
+              styles.filterText,
+              selectedFilter === filter && styles.filterTextActive
+            ]}>
+              {filter.charAt(0).toUpperCase() + filter.slice(1)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+
   const renderOrderDetails = () => {
     if (!selectedOrder) return null;
 
@@ -292,7 +405,7 @@ const OrderScreen: React.FC = () => {
             <View style={styles.itemsSection}>
               <Text style={styles.itemsTitle}>Order Items:</Text>
               {selectedOrder.orderItems && selectedOrder.orderItems.length > 0 ? selectedOrder.orderItems.map((item, index) => (
-                <View key={index} style={styles.orderItemDetail}>
+                <View key={`item-${index}`} style={styles.orderItemDetail}>
                   <Text style={styles.itemName}>{item.product?.name || 'Unknown Product'}</Text>
                   <Text style={styles.itemQuantity}>Qty: {item.quantity}</Text>
                 </View>
@@ -306,60 +419,87 @@ const OrderScreen: React.FC = () => {
     );
   };
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#800000" />
-        <Text style={styles.loadingText}>Loading orders...</Text>
-      </View>
-    );
-  }
+  const renderContent = () => {
+    // Show loading while auth is being checked
+    if (authLoading) {
+      return (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#800000" />
+          <Text style={styles.loadingText}>Checking authentication...</Text>
+        </View>
+      );
+    }
 
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>My Orders</Text>
-        <Text style={styles.orderCount}>{orders.length} orders</Text>
-      </View>
-
-      {orders.length === 0 ? (
-        <View style={styles.emptyOrders}>
-          <Text style={styles.emptyText}>No orders yet</Text>
-          <TouchableOpacity style={styles.shopButton}>
-            <Text style={styles.shopButtonText}>Start Shopping</Text>
+    // Show login prompt if not authenticated
+    if (!isAuthenticated) {
+      return (
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>Please log in to view your orders</Text>
+          <TouchableOpacity style={styles.shopButton} onPress={() => onNavigate?.('login')}>
+            <Text style={styles.shopButtonText}>Log In</Text>
           </TouchableOpacity>
         </View>
-      ) : (
-        <FlatList
-          data={orders}
-          renderItem={renderOrderItem}
-          keyExtractor={(item) => item.id.toString()}
-          style={styles.ordersList}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
-      
-      {renderOrderDetails()}
-      {trackingData && renderTrackingModal()}
-      
-      {/* Map Tracking Modal */}
-      <Modal
-        visible={showMapTracking}
-        animationType="slide"
-        presentationStyle="fullScreen"
-      >
-        {selectedOrderForMap && (
-          <OrderMapTrackingScreen
-            orderId={selectedOrderForMap}
-            onBack={() => {
-              setShowMapTracking(false);
-              setSelectedOrderForMap(null);
-            }}
+      );
+    }
+
+    // Show loading while orders are being fetched
+    if (loading) {
+      return (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#800000" />
+          <Text style={styles.loadingText}>Loading orders...</Text>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>My Orders</Text>
+          <Text style={styles.orderCount}>{orders.length} orders</Text>
+        </View>
+
+        {orders.length === 0 ? (
+          <View style={styles.emptyOrders}>
+            <Text style={styles.emptyText}>No orders yet</Text>
+            <TouchableOpacity style={styles.shopButton}>
+              <Text style={styles.shopButtonText}>Start Shopping</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <FlatList
+            data={orders}
+            renderItem={renderOrderItem}
+            keyExtractor={(item) => item.id.toString()}
+            style={styles.ordersList}
+            showsVerticalScrollIndicator={false}
           />
         )}
-      </Modal>
-    </View>
-  );
+        
+        {renderOrderDetails()}
+        {trackingData && renderTrackingModal()}
+        
+        {/* Map Tracking Modal */}
+        <Modal
+          visible={showMapTracking}
+          animationType="slide"
+          presentationStyle="fullScreen"
+        >
+          {selectedOrderForMap && (
+            <OrderMapTrackingScreen
+              orderId={selectedOrderForMap}
+              onBack={() => {
+                setShowMapTracking(false);
+                setSelectedOrderForMap(null);
+              }}
+            />
+          )}
+        </Modal>
+      </View>
+    );
+  };
+
+  return renderContent();
 };
 
 const styles = StyleSheet.create({
@@ -710,6 +850,93 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     textAlign: 'center',
     paddingVertical: 20,
+  },
+  // Missing styles for order items
+  orderInfoSection: {
+    flex: 1,
+  },
+  orderNumberContainer: {
+    flexDirection: 'column',
+  },
+  orderContent: {
+    marginTop: 10,
+  },
+  orderSummary: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  itemInfo: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+  itemCountLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 2,
+  },
+  priceInfo: {
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+  },
+  totalLabel: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 2,
+  },
+  // Missing styles for search and filter
+  searchFilterContainer: {
+    padding: 20,
+    backgroundColor: 'white',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    marginBottom: 15,
+  },
+  searchInput: {
+    flex: 1,
+    height: 40,
+    fontSize: 16,
+    color: '#333',
+  },
+  searchIcon: {
+    fontSize: 16,
+    color: '#666',
+    marginLeft: 8,
+  },
+  filterContainer: {
+    flexDirection: 'row',
+  },
+  filterContent: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  filterChip: {
+    backgroundColor: '#f8f9fa',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#dee2e6',
+  },
+  filterChipActive: {
+    backgroundColor: '#800000',
+    borderColor: '#800000',
+  },
+  filterText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
+  },
+  filterTextActive: {
+    color: 'white',
   },
 });
 

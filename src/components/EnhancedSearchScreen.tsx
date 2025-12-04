@@ -12,7 +12,8 @@ import {
   Dimensions,
   Alert
 } from 'react-native';
-import { productApi, Product } from '../services/apiTypes';
+import { Product } from '../services/apiTypes';
+import { productsApi } from '../services/apiEndpoints';
 
 interface SearchHistoryItem {
   id: string;
@@ -138,13 +139,13 @@ const EnhancedSearchScreen: React.FC<EnhancedSearchScreenProps> = ({
 
     try {
       setLoading(true);
-      const response = await productApi.getProducts();
+      const response = await productsApi.getProducts();
       
       if (response.data.success) {
         let filtered = response.data.data;
 
         // Apply text search
-        filtered = filtered.filter(product =>
+        filtered = filtered.filter((product: Product) =>
           product.name.toLowerCase().includes(query.toLowerCase()) ||
           (product.description && product.description.toLowerCase().includes(query.toLowerCase())) ||
           (typeof product.category === 'string' && product.category.toLowerCase().includes(query.toLowerCase()))
@@ -152,24 +153,24 @@ const EnhancedSearchScreen: React.FC<EnhancedSearchScreenProps> = ({
 
         // Apply filters
         if (filters.category !== 'All') {
-          filtered = filtered.filter(product =>
+          filtered = filtered.filter((product: Product) =>
             (typeof product.category === 'string' && product.category === filters.category) ||
             (product.category && typeof product.category === 'object' && product.category.name === filters.category)
           );
         }
 
-        filtered = filtered.filter(product =>
+        filtered = filtered.filter((product: Product) =>
           product.price >= filters.priceRange.min && product.price <= filters.priceRange.max
         );
 
         if (filters.rating > 0) {
-          filtered = filtered.filter(product =>
+          filtered = filtered.filter((product: Product) =>
             (product.rating || 0) >= filters.rating
           );
         }
 
         // Apply sorting
-        filtered.sort((a, b) => {
+        filtered.sort((a: Product, b: Product) => {
           let comparison = 0;
           
           switch (filters.sortBy) {

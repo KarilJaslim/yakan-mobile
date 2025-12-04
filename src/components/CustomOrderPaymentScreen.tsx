@@ -13,7 +13,7 @@ import {
   Animated,
   Linking
 } from 'react-native';
-import { orderApi } from '../services/apiTypes';
+import { customOrdersApi } from '../services/apiEndpoints';
 
 type PaymentMethod = 'gcash' | 'maya' | 'bank_deposit' | 'credit_card' | 'paypal' | 'cash_on_delivery';
 
@@ -133,7 +133,7 @@ const CustomOrderPaymentScreen: React.FC<CustomOrderPaymentScreenProps> = ({
   const loadOrderDetails = async () => {
     try {
       setLoading(true);
-      const response = await orderApi.getCustomOrder(orderId);
+      const response = await customOrdersApi.getCustomOrder(orderId);
       if (response.data.success) {
         setOrder(response.data.data);
       } else {
@@ -158,7 +158,7 @@ const CustomOrderPaymentScreen: React.FC<CustomOrderPaymentScreenProps> = ({
     setSubmitting(true);
     
     try {
-      const response = await orderApi.processCustomOrderPayment(orderId, {
+      const response = await customOrdersApi.processCustomOrderPayment(orderId, {
         payment_method: selectedPayment,
         transaction_reference: transactionReference,
         receipt_url: receiptImage,

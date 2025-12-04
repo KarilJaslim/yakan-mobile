@@ -12,11 +12,14 @@ import {
   Animated,
   Dimensions,
   StatusBar,
-  Platform
+  Platform,
+  Modal
 } from 'react-native';
-import { cartApi, CartItem as ApiCartItem, Product } from '../services/apiTypes';
+import { CartItem as ApiCartItem, Product } from '../services/apiTypes';
+import { cartApi } from '../services/apiEndpoints';
 import EnhancedCheckoutScreen from './EnhancedCheckoutScreen';
 import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
+import { useAuth } from '../contexts/AuthContext';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -30,9 +33,11 @@ interface CartItem {
 
 interface CartScreenProps {
   onCheckout?: () => void;
+  onNavigateToOrders?: () => void;
 }
 
-const CartScreen: React.FC<CartScreenProps> = ({ onCheckout }) => {
+const CartScreen: React.FC<CartScreenProps> = ({ onCheckout, onNavigateToOrders }) => {
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
@@ -65,9 +70,15 @@ const CartScreen: React.FC<CartScreenProps> = ({ onCheckout }) => {
   };
 
   useEffect(() => {
-    loadCartItems();
-    animateEntrance();
-  }, []);
+    // Only load cart when auth is initialized and user is authenticated
+    if (!authLoading && isAuthenticated) {
+      loadCartItems();
+      animateEntrance();
+    } else if (!authLoading && !isAuthenticated) {
+      setLoading(false);
+      animateEntrance();
+    }
+  }, [authLoading, isAuthenticated]);
 
   const animateEntrance = () => {
     Animated.parallel([
@@ -176,7 +187,7 @@ const CartScreen: React.FC<CartScreenProps> = ({ onCheckout }) => {
     if (quantity < 1) return;
     
     try {
-      await cartApi.updateQuantity(itemId, quantity);
+      await cartApi.updateCartItem(itemId, quantity);
       loadCartItems();
     } catch (error: any) {
       Alert.alert('Error', 'Failed to update quantity');
@@ -195,9 +206,7 @@ const CartScreen: React.FC<CartScreenProps> = ({ onCheckout }) => {
       return;
     }
     console.log('Proceeding to checkout with', cartItems.length, 'items');
-    if (onCheckout) {
-      onCheckout();
-    }
+    setShowCheckout(true);
   };
 
   const handleCheckoutBack = () => {
@@ -221,6 +230,13 @@ const CartScreen: React.FC<CartScreenProps> = ({ onCheckout }) => {
     setCurrentOrderId(null);
     loadCartItems(); // Reload cart to clear items
     Alert.alert('Success', 'Order completed successfully!');
+    
+    // Navigate to orders screen after successful payment
+    if (onNavigateToOrders) {
+      setTimeout(() => {
+        onNavigateToOrders();
+      }, 1000); // Small delay to allow user to see the success message
+    }
   };
 
 
@@ -303,6 +319,35 @@ const CartScreen: React.FC<CartScreenProps> = ({ onCheckout }) => {
     </Animated.View>
   );
 
+  // Show loading while auth is being checked
+  if (authLoading) {
+    return (
+      <View style={ModernStyles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor={ModernDesignSystem.colors.neutral[50]} />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={ModernDesignSystem.colors.primary[500]} />
+          <Text style={styles.loadingText}>Checking authentication...</Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Show login prompt if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <View style={ModernStyles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor={ModernDesignSystem.colors.neutral[50]} />
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>Please log in to view your cart</Text>
+          <TouchableOpacity style={styles.continueShoppingButton}>
+            <Text style={styles.continueShoppingText}>Log In</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  // Show loading while cart is being fetched
   if (loading) {
     return (
       <View style={ModernStyles.container}>
@@ -376,6 +421,23 @@ const CartScreen: React.FC<CartScreenProps> = ({ onCheckout }) => {
           />
         </>
       )}
+      
+      {/* Full Screen Checkout Modal */}
+      <Modal
+        visible={showCheckout}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        statusBarTranslucent={false}
+      >
+        <EnhancedCheckoutScreen
+          visible={showCheckout}
+          cartItems={cartItems}
+          total={total}
+          onBack={handleCheckoutBack}
+          onSuccess={handleCheckoutSuccess}
+          onNavigateToOrders={onNavigateToOrders}
+        />
+      </Modal>
     </View>
   );
 };

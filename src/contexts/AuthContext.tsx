@@ -57,8 +57,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const login = async (email: string, password: string): Promise<boolean> => {
-    if (!email || !password) return false;
+  const login = async (email: string, password: string): Promise<{success: boolean, user?: User, token?: string}> => {
+    if (!email || !password) return { success: false };
 
     try {
       await clearAuthToken();
@@ -77,7 +77,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (!userToken) {
         console.error('Login API did not return a token');
         Alert.alert('Login Failed', 'No token received from server');
-        return false;
+        return { success: false };
       }
 
       setUser(userData);
@@ -88,13 +88,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       await setAuthToken(userToken);
 
       console.log('✅ Login successful');
-      return true;
+      return { success: true, user: userData, token: userToken };
 
     } catch (error: any) {
       console.error('Login error:', error);
-      const message = error.response?.data?.message || 'Unable to connect or invalid credentials';
+      
+      // Enhanced error logging
+      if (error.response) {
+        console.error('Error Response Data:', error.response.data);
+        console.error('Error Response Status:', error.response.status);
+        console.error('Error Response Headers:', error.response.headers);
+      } else if (error.request) {
+        console.error('Error Request:', error.request);
+      } else {
+        console.error('Error Message:', error.message);
+      }
+      
+      const message = error.response?.data?.message || error.response?.data?.error || 'Unable to connect or invalid credentials';
       Alert.alert('Login Failed', message);
-      return false;
+      return { success: false };
     }
   };
 

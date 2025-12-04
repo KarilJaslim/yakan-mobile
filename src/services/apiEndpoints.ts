@@ -84,6 +84,8 @@ export const customOrdersApi = {
   getCustomOrderPatterns: () => api.get('/custom-orders/patterns'),
   uploadCustomOrderImage: (orderId: number, image: any) =>
     api.post(`/custom-orders/${orderId}/upload`, image),
+  processCustomOrderPayment: (orderId: number, paymentData: any) =>
+    api.post(`/custom-orders/${orderId}/payment`, paymentData),
 };
 
 // ==========================

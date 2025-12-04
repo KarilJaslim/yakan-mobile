@@ -22,7 +22,6 @@ import { cartApi } from '../services/apiEndpoints';
 import ModernDesignSystem, { ModernStyles } from '../styles/ModernDesignSystem';
 import DesignSystem from '../styles/DesignSystem';
 import { normalizeProductsImages } from '../utils/imageUtils';
-import ModernBottomNavigation from './ModernBottomNavigation';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -47,9 +46,11 @@ interface ProductCatalogScreenProps {
   navigation?: any;
   onAddToCart?: (productId: number) => void;
   onCheckout?: () => void;
+  showCartIcon?: boolean;
+  onCartPress?: () => void;
 }
 
-const ProductCatalogScreenInner: React.FC<ProductCatalogScreenProps> = ({ onProductSelect, onBack, navigation, onAddToCart, onCheckout }) => {
+const ProductCatalogScreenInner: React.FC<ProductCatalogScreenProps> = ({ onProductSelect, onBack, navigation, onAddToCart, onCheckout, showCartIcon, onCartPress }) => {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -341,6 +342,7 @@ const ProductCatalogScreenInner: React.FC<ProductCatalogScreenProps> = ({ onProd
 
   return (
     <View style={styles.container}>
+      {renderHeader()}
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#800000" colors={["#800000"]} />}>
         {renderSearchBar()}
         {renderCategories()}

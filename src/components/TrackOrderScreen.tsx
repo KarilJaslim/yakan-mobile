@@ -18,7 +18,11 @@ interface TrackingData {
   }>;
 }
 
-const TrackOrderScreen: React.FC = () => {
+interface TrackOrderScreenProps {
+  onBack?: () => void;
+}
+
+const TrackOrderScreen: React.FC<TrackOrderScreenProps> = ({ onBack }) => {
   const [trackingNumber, setTrackingNumber] = useState('');
   const [loading, setLoading] = useState(false);
   const [trackingData, setTrackingData] = useState<TrackingData | null>(null);

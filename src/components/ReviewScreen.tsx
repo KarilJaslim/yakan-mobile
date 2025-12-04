@@ -290,7 +290,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({
         {/* Rating Summary */}
         <View style={styles.ratingSummary}>
           <View style={styles.averageRatingContainer}>
-            <Text style={styles.averageRating}>{averageRating.toFixed(1)}</Text>
+            <Text style={styles.averageRating}>{averageRating ? averageRating.toFixed(1) : '0.0'}</Text>
             <View style={styles.averageStars}>
               {[1, 2, 3, 4, 5].map(star => renderStar(star))}
             </View>

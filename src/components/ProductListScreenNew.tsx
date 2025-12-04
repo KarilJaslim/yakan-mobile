@@ -466,9 +466,9 @@ const ProductListScreen: React.FC = () => {
     return (
       <EnhancedCheckoutScreen
         onBack={handleCheckoutBack}
-        onPaymentSuccess={handleCheckoutSuccess}
+        onSuccess={handleCheckoutSuccess}
         cartItems={cartItems}
-        totalAmount={getTotalAmount()}
+        total={getTotalAmount()}
       />
     );
   }

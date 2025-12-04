@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator } from 'react-native';
-import { orderApi } from '../services/apiTypes';
+import { customOrdersApi } from '../services/apiEndpoints';
 
 interface CustomOrderDetails {
   id: number;
@@ -43,7 +43,7 @@ const CustomOrderDetailsScreen: React.FC<CustomOrderDetailsScreenProps> = ({
   const loadOrderDetails = async () => {
     try {
       setLoading(true);
-      const response = await orderApi.getCustomOrder(orderId);
+      const response = await customOrdersApi.getCustomOrder(orderId);
       if (response.data.success) {
         setOrder(response.data.data);
       } else {

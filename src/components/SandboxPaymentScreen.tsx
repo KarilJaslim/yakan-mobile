@@ -16,6 +16,7 @@ interface SandboxPaymentScreenProps {
   totalAmount: number;
   onBack: () => void;
   onSuccess: () => void;
+  onNavigateToOrders?: () => void;
 }
 
 const SandboxPaymentScreen: React.FC<SandboxPaymentScreenProps> = ({
@@ -23,6 +24,7 @@ const SandboxPaymentScreen: React.FC<SandboxPaymentScreenProps> = ({
   totalAmount,
   onBack,
   onSuccess,
+  onNavigateToOrders,
 }) => {
   const [selectedMethod, setSelectedMethod] = useState<'paypal' | 'card' | 'gcash' | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -39,6 +41,43 @@ const SandboxPaymentScreen: React.FC<SandboxPaymentScreenProps> = ({
   const processSandboxPayment = async (method: string) => {
     setProcessing(true);
 
+    // Basic validation
+    if (method === 'Test Card') {
+      if (!cardNumber || cardNumber.length < 13) {
+        Alert.alert('Invalid Card', 'Please enter a valid card number');
+        setProcessing(false);
+        return;
+      }
+      if (!cardExpiry || !cardExpiry.includes('/')) {
+        Alert.alert('Invalid Expiry', 'Please enter a valid expiry date (MM/YY)');
+        setProcessing(false);
+        return;
+      }
+      if (!cardCVV || cardCVV.length < 3) {
+        Alert.alert('Invalid CVV', 'Please enter a valid CVV');
+        setProcessing(false);
+        return;
+      }
+      if (!cardName) {
+        Alert.alert('Invalid Name', 'Please enter the cardholder name');
+        setProcessing(false);
+        return;
+      }
+    }
+
+    if (method === 'GCash Sandbox') {
+      if (!gcashNumber || gcashNumber.length < 11) {
+        Alert.alert('Invalid Number', 'Please enter a valid GCash number');
+        setProcessing(false);
+        return;
+      }
+      if (!gcashPin || gcashPin.length < 4) {
+        Alert.alert('Invalid PIN', 'Please enter a valid MPIN');
+        setProcessing(false);
+        return;
+      }
+    }
+
     // Simulate API call delay
     setTimeout(() => {
       setProcessing(false);
@@ -46,11 +85,16 @@ const SandboxPaymentScreen: React.FC<SandboxPaymentScreenProps> = ({
       // Simulate successful payment
       Alert.alert(
         '✅ Payment Successful (Sandbox)',
-        `Order #${orderId}\nAmount: ₱${totalAmount.toFixed(2)}\nMethod: ${method}\n\n⚠️ This is a SANDBOX transaction - No real money charged`,
+        `Order #${orderId}\nAmount: ₱${(totalAmount || 0).toFixed(2)}\nMethod: ${method}\n\n⚠️ This is a SANDBOX transaction - No real money charged`,
         [
           {
-            text: 'View Order',
+            text: 'Close',
             onPress: onSuccess,
+            style: 'cancel',
+          },
+          {
+            text: 'View Order',
+            onPress: onNavigateToOrders,
           },
         ]
       );
@@ -60,6 +104,13 @@ const SandboxPaymentScreen: React.FC<SandboxPaymentScreenProps> = ({
   const renderPayPalSandbox = () => (
     <View style={styles.methodContainer}>
       <Text style={styles.methodTitle}>PayPal</Text>
+      
+      <View style={styles.sandboxInfo}>
+        <Text style={styles.sandboxLabel}>Test PayPal Payment:</Text>
+        <Text style={styles.sandboxText}>• This is a simulated PayPal payment</Text>
+        <Text style={styles.sandboxText}>• No real PayPal account required</Text>
+        <Text style={styles.sandboxText}>• Click to simulate successful payment</Text>
+      </View>
       
       <View style={styles.amountBox}>
         <Text style={styles.amountLabel}>Amount to Pay:</Text>
@@ -86,6 +137,14 @@ const SandboxPaymentScreen: React.FC<SandboxPaymentScreenProps> = ({
   const renderCardSandbox = () => (
     <View style={styles.methodContainer}>
       <Text style={styles.methodTitle}>Credit/Debit Card</Text>
+
+      <View style={styles.sandboxInfo}>
+        <Text style={styles.sandboxLabel}>Test Card Details:</Text>
+        <Text style={styles.sandboxText}>• Use any valid card number (13-19 digits)</Text>
+        <Text style={styles.sandboxText}>• Expiry: Any future date (MM/YY)</Text>
+        <Text style={styles.sandboxText}>• CVV: Any 3-4 digits</Text>
+        <Text style={styles.sandboxText}>• Name: Any cardholder name</Text>
+      </View>
 
       <View style={styles.formGroup}>
         <Text style={styles.inputLabel}>Card Number</Text>
@@ -160,6 +219,13 @@ const SandboxPaymentScreen: React.FC<SandboxPaymentScreenProps> = ({
     <View style={styles.methodContainer}>
       <Text style={styles.methodTitle}>GCash</Text>
 
+      <View style={styles.sandboxInfo}>
+        <Text style={styles.sandboxLabel}>Test GCash Details:</Text>
+        <Text style={styles.sandboxText}>• Use any 11-digit mobile number</Text>
+        <Text style={styles.sandboxText}>• MPIN: Any 4-6 digit PIN</Text>
+        <Text style={styles.sandboxText}>• This is a simulated GCash payment</Text>
+      </View>
+
       <View style={styles.formGroup}>
         <Text style={styles.inputLabel}>GCash Number</Text>
         <TextInput
@@ -219,6 +285,15 @@ const SandboxPaymentScreen: React.FC<SandboxPaymentScreenProps> = ({
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+
+        {/* Sandbox Notice */}
+        <View style={styles.sandboxNotice}>
+          <Text style={styles.noticeIcon}>⚠️</Text>
+          <View style={styles.noticeContent}>
+            <Text style={styles.noticeTitle}>Sandbox Mode</Text>
+            <Text style={styles.noticeText}>This is a test environment. No real payments will be processed. Use test credentials to simulate transactions.</Text>
+          </View>
+        </View>
 
         {/* Order Info */}
         <View style={styles.orderInfo}>
